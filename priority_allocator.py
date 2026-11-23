@@ -111,46 +111,49 @@ class PriorityAllocator:
 
     # KEEP THIS FUNCTION
     def calculate_utility(self, uav, distance, task):
-
-        throughput = self.calculate_throughput(
-            uav, distance
-        )
-
-        delay = self.calculate_delay(task , uav , throughput)
-
+        throughput = self.calculate_throughput(uav, distance)
+        delay = self.calculate_delay(task, uav, throughput)
+        
+        # Reject UAVs that cannot meet the task deadline
         if delay > task.deadline:
             return float("-inf")
-
-        w1 = 0.6
-        w2 = 0.2
-        w3 = 0.2
-
-
-        priority_weight = {
-            "High": 1.2,
-            "Medium": 1.0,
-            "Low": 0.8
-        }
-        
-        priority_factor = priority_weight[task.priority]
-        priority_weight = {
-            "High": 1.2,
-            "Medium": 1.0,
-            "Low": 0.8
-        }
-
-        priority_factor = priority_weight[task.priority]
         
         energy = self.calculate_energy(task, uav)
         
-        max_delay = task.deadline
-        max_energy = 100
+        # Normalize the metrics so they are comparable
+        max_throughput = 10.0  # Mbps; reference throughput
+        normalized_throughput = min(throughput / max_throughput, 1.0)
         
+        normalized_delay = delay / task.deadline
+        normalized_energy = energy / 100.0
+        
+        # Measure how much of the UAV's CPU capacity is already occupied
+        max_capacity = uav.cpu * 1_000_000_000 * 10
+        
+        if max_capacity > 0:
+            cpu_utilization = uav.current_load / max_capacity
+        else:
+            cpu_utilization = 1.0
+        
+        cpu_utilization = min(cpu_utilization, 1.0)
+        
+        # Higher-priority tasks receive different trade-offs
+        priority_weights = {
+            "High":   (0.50, 0.30, 0.20),
+            "Medium": (0.60, 0.20, 0.20),
+            "Low":    (0.70, 0.15, 0.15)
+        }
+        
+        w_throughput, w_delay, w_energy = priority_weights[task.priority]
+        
+        w_cpu = 0.15
+
         utility = (
-            w1 * throughput
-            - w2 * (delay / max_delay)
-            - w3 * (energy / max_energy)
-        ) * priority_factor
+            w_throughput * normalized_throughput
+            - w_delay * normalized_delay
+            - w_energy * normalized_energy
+            - w_cpu * cpu_utilization
+        )
         
         return utility
 
@@ -216,6 +219,12 @@ class PriorityAllocator:
             )
 
             print(
+                f"DEBUG Task | UAV {uav.id} | "
+                f"Throughput={throughput:.2f} Mbps | "
+                f"Utility={utility:.4f}"
+            )
+
+            print(
                 f"UAV {uav.id} -> "
                 f"Throughput: {throughput:.2f} Mbps, "
                 f"Distance: {distance:.2f} m, "
@@ -243,5 +252,80 @@ class PriorityAllocator:
                 f"Remaining battery: {best_uav.battery:.2f}%"
             )
 
+
+        return best_uav
+    
+
+
+
+class GreedyThroughputAllocator(PriorityAllocator):
+
+    def allocate(self, uavs, task):
+
+        user_x = 200
+        user_y = 200
+
+        best_uav = None
+        best_throughput = float("-inf")
+
+        for uav in uavs:
+
+            # 1. Check battery availability
+            if uav.battery <= 0:
+                continue
+
+            # 2. Check CPU capacity
+            if not self.can_handle_task(uav, task):
+                continue
+
+            # 3. Calculate energy required
+            energy_required = self.calculate_energy(task, uav)
+
+            battery_capacity = 1000.0
+            battery_required_percent = (
+                energy_required / battery_capacity
+            ) * 100
+
+            if uav.battery < battery_required_percent:
+                continue
+
+            # 4. Calculate distance and throughput
+            distance = self.calculate_distance(
+                uav, user_x, user_y
+            )
+
+            throughput = self.calculate_throughput(
+                uav, distance
+            )
+
+            # 5. Check deadline
+            delay = self.calculate_delay(
+                task, uav, throughput
+            )
+
+            if delay > task.deadline:
+                continue
+
+            # 6. Select the eligible UAV with highest throughput
+            if throughput > best_throughput:
+                best_throughput = throughput
+                best_uav = uav
+
+        # 7. Update resources after allocation
+        if best_uav is not None:
+
+            best_uav.current_load += task.cpu_cycles
+
+            energy_used = self.calculate_energy(
+                task, best_uav
+            )
+
+            battery_capacity = 1000.0
+
+            battery_used_percent = (
+                energy_used / battery_capacity
+            ) * 100
+
+            best_uav.battery -= battery_used_percent
 
         return best_uav

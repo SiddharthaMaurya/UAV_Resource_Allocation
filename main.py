@@ -1,68 +1,54 @@
 import csv
 import os
 
-from uav import UAV , save_uavs_to_csv
-from task import Task , save_tasks_to_csv
+from uav import UAV, save_uavs_to_csv
+from task import Task, save_tasks_to_csv
+from priority_allocator import (
+    PriorityAllocator,
+    GreedyThroughputAllocator
+)
+from visualize import (
+    plot_task_allocation,
+    plot_battery_levels,
+    plot_success_rate
+)
 
-from priority_allocator import PriorityAllocator
 
-from visualize import plot_task_allocation , plot_battery_levels ,plot_success_rate
-
-
-
-
-def main():
-    uavs = [
-
-        UAV(1, 100, 200, 90, 2.5 ,10 ,0.5,0.01),
-        UAV(2, 250, 180, 75, 2.0 ,8 ,0.4,0.02),
-        UAV(3, 320, 90, 60, 1.8 ,12 ,0.3,0.03),
-        UAV(4, 150, 300, 95, 3.0 ,20 ,0.6,0.04),
-        UAV(5, 400, 250, 50, 1.5 ,6 ,0.2,0.05)
-
+def create_uavs():
+    return [
+        UAV(1, 100, 200, 90, 2.5, 10, 0.5, 0.01),
+        UAV(2, 250, 180, 75, 2.0, 8, 0.4, 0.02),
+        UAV(3, 320, 90, 60, 1.8, 12, 0.3, 0.03),
+        UAV(4, 150, 300, 95, 3.0, 20, 0.6, 0.04),
+        UAV(5, 400, 250, 50, 1.5, 6, 0.2, 0.05)
     ]
 
-    initial_battery = {uav.id: uav.battery for uav in uavs}
 
-    
-    
-    print("====== UAV NETWORK ======")
-
-    for uav in uavs:
-        uav.display()
-        print()
-
-    save_uavs_to_csv(uavs)
-
-    #generate tasks and save task
-    tasks = Task.generate_tasks(10)
-
-    save_tasks_to_csv(tasks)
-
-
-    #create allocator object
-    allocator = PriorityAllocator()
-
-    total_tasks = len(tasks)
-    allocated_tasks = 0
-    failed_tasks = 0
+def run_algorithm(name, allocator, tasks):
+    uavs = create_uavs()
 
     allocation_count = {uav.id: 0 for uav in uavs}
-    allocation_results = []
-    
-    print(f"\n====== TAKS ALLOCATION ======\n")
+    results = []
+
+    allocated_tasks = 0
+    failed_tasks = 0
+    total_energy = 0.0
+
+    print(f"\n{'=' * 15} {name} {'=' * 15}")
 
     for task in tasks:
-
-        print(f"--- Task {task.task_id} ---")
-
         selected_uav = allocator.allocate(uavs, task)
 
         if selected_uav is not None:
             allocated_tasks += 1
             allocation_count[selected_uav.id] += 1
-        
-            allocation_results.append({
+
+            energy_used = allocator.calculate_energy(
+                task, selected_uav
+            )
+            total_energy += energy_used
+
+            results.append({
                 "Task ID": task.task_id,
                 "Size (MB)": task.size_mb,
                 "CPU Cycles": task.cpu_cycles,
@@ -71,16 +57,16 @@ def main():
                 "Allocated UAV": selected_uav.id,
                 "Status": "Success"
             })
-        
+
             print(
-                f"\nTask {task.task_id} allocated "
+                f"Task {task.task_id} allocated "
                 f"to UAV {selected_uav.id}"
             )
-    
+
         else:
             failed_tasks += 1
-        
-            allocation_results.append({
+
+            results.append({
                 "Task ID": task.task_id,
                 "Size (MB)": task.size_mb,
                 "CPU Cycles": task.cpu_cycles,
@@ -89,13 +75,95 @@ def main():
                 "Allocated UAV": "None",
                 "Status": "Failed"
             })
-        
-            print(
-                f"\nTask {task.task_id} could not be allocated "
-                f"because no feasible UAV was available."
-            )
 
-    # save allocation results to csv
+            print(f"Task {task.task_id} failed")
+
+    total_tasks = len(tasks)
+
+    success_rate = (
+        allocated_tasks / total_tasks * 100
+        if total_tasks > 0 else 0
+    )
+
+    remaining_battery = {
+        uav.id: uav.battery for uav in uavs
+    }
+
+    initial_battery = {
+        uav.id: initial_uav.battery
+        for uav, initial_uav in zip(uavs, create_uavs())
+    }
+
+    summary = {
+        "Algorithm": name,
+        "Total Tasks": total_tasks,
+        "Successful Tasks": allocated_tasks,
+        "Failed Tasks": failed_tasks,
+        "Success Rate (%)": round(success_rate, 2),
+        "Total Energy (J)": round(total_energy, 4),
+        "Remaining Battery (%)": round(
+            sum(remaining_battery.values()) / len(uavs), 2
+        )
+    }
+
+    print(f"\nResults for {name}")
+    print(f"Successful tasks: {allocated_tasks}")
+    print(f"Failed tasks: {failed_tasks}")
+    print(f"Success rate: {success_rate:.2f}%")
+    print(f"Total estimated energy: {total_energy:.4f} J")
+    print(
+        "Average remaining battery: "
+        f"{summary['Remaining Battery (%)']:.2f}%"
+    )
+
+    return {
+        "summary": summary,
+        "results": results,
+        "uavs": uavs,
+        "allocation_count": allocation_count,
+        "initial_battery": initial_battery,
+        "remaining_battery": remaining_battery
+    }
+
+
+def main():
+    print("====== UAV NETWORK ======")
+
+    initial_uavs = create_uavs()
+
+    for uav in initial_uavs:
+        uav.display()
+        print()
+
+    save_uavs_to_csv(initial_uavs)
+
+    # Generate the tasks only once.
+    tasks = Task.generate_tasks(10)
+
+    priority_order = {
+        "High": 0,
+        "Medium": 1,
+        "Low": 2
+   }
+
+    tasks.sort(key=lambda task: priority_order[task.priority])
+
+    save_tasks_to_csv(tasks)
+
+    # Run both algorithms with fresh UAV states.
+    priority_result = run_algorithm(
+        "Priority-Based Allocator",
+        PriorityAllocator(),
+        tasks
+    )
+
+    greedy_result = run_algorithm(
+        "Greedy Throughput Allocator",
+        GreedyThroughputAllocator(),
+        tasks
+    )
+
+    # Save the original priority allocator's task results.
     filename = "allocation_results.csv"
 
     with open(filename, "w", newline="", encoding="utf-8") as file:
@@ -108,53 +176,89 @@ def main():
             "Allocated UAV",
             "Status"
         ]
+
         writer = csv.DictWriter(file, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(allocation_results)
+        writer.writerows(priority_result["results"])
 
-    print(f"\nAllocation results saved to: {os.path.abspath(filename)}")
+    print(
+        f"\nPriority allocation results saved to: "
+        f"{os.path.abspath(filename)}"
+    )
 
-    
+    # Save the comparison summary.
+    comparison_file = "algorithm_comparison.csv"
 
-    print("\n====== TASKS ALLOCATED PER UAV ======")
+    summaries = [
+        priority_result["summary"],
+        greedy_result["summary"]
+    ]
 
-    for uav_id, count in allocation_count.items():
-        print(f"UAV {uav_id}: {count} tasks")
+    with open(
+        comparison_file, "w", newline="", encoding="utf-8"
+    ) as file:
+        fieldnames = [
+            "Algorithm",
+            "Total Tasks",
+            "Successful Tasks",
+            "Failed Tasks",
+            "Success Rate (%)",
+            "Total Energy (J)",
+            "Remaining Battery (%)"
+        ]
 
-    print("\n====== ALLOCATION STATISTICS ======")
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(summaries)
 
-    print(f"Total Tasks: {total_tasks}")
-    print(f"Successfully Allocated: {allocated_tasks}")
-    print(f"Failed Tasks: {failed_tasks}")
-    
-    success_rate = (allocated_tasks / total_tasks) * 100 if total_tasks > 0 else 0
-    
-    print(f"Allocation Success Rate: {success_rate:.2f}%")
+    print(
+        f"Algorithm comparison saved to: "
+        f"{os.path.abspath(comparison_file)}"
+    )
 
-    plot_success_rate(allocated_tasks, failed_tasks)
+    # Display comparison.
+    print("\n====== ALGORITHM COMPARISON ======")
 
-    remaining_battery = {
-        uav.id: uav.battery for uav in uavs
-    }
-    plot_battery_levels(initial_battery, remaining_battery)
+    for summary in summaries:
+        print(f"\n{summary['Algorithm']}")
+        print(
+            f"Success rate: {summary['Success Rate (%)']}%"
+        )
+        print(
+            f"Successful tasks: {summary['Successful Tasks']}"
+        )
+        print(f"Failed tasks: {summary['Failed Tasks']}")
+        print(
+            f"Total estimated energy: "
+            f"{summary['Total Energy (J)']} J"
+        )
+        print(
+            f"Average remaining battery: "
+            f"{summary['Remaining Battery (%)']}%"
+        )
 
+    # Preserve graphs for the priority-based algorithm.
+    plot_task_allocation(
+        priority_result["allocation_count"]
+    )
 
-    print("\n====== FINAL UAV STATUS ======")
+    plot_battery_levels(
+        priority_result["initial_battery"],
+        priority_result["remaining_battery"]
+    )
 
-    for uav in uavs:
+    plot_success_rate(
+        priority_result["summary"]["Successful Tasks"],
+        priority_result["summary"]["Failed Tasks"]
+    )
+
+    print("\n====== PRIORITY ALLOCATOR: FINAL UAV STATUS ======")
+
+    for uav in priority_result["uavs"]:
         print(f"\nUAV {uav.id}")
         print(f"Remaining Battery: {uav.battery:.2f}%")
         print(f"CPU Load: {uav.current_load:.2e} cycles")
 
-    plot_task_allocation(allocation_count)
-
-    print("\n====== TASKS ======\n")
-
-    for task in tasks:
-        task.display()
-        print()
-
-    
 
 if __name__ == "__main__":
     main()
