@@ -1,0 +1,21 @@
+Baseline,Metric,AMORA Mean,Baseline Mean,Mean Diff (AMORA - Baseline),Paired t-test p,Wilcoxon p,Significant (p<0.05)
+Round-Robin Allocator,First Depletion Slot,22.76,15.2,7.56,0.0,0.0,Yes
+Round-Robin Allocator,Cumulative Success Rate (%),73.445,72.32,1.125,0.0,0.0,Yes
+Round-Robin Allocator,High Priority Success (%),67.4371,69.173,-1.7359,0.0,0.0,Yes
+Round-Robin Allocator,Average Jain Fairness Index,0.5814,0.5545,0.0269,0.0,0.0,Yes
+Round-Robin Allocator,Final Min Battery (%),0.0311,0.0284,0.0027,0.643046,0.443267,No
+Greedy Throughput Allocator,First Depletion Slot,22.76,14.1,8.66,0.0,0.0,Yes
+Greedy Throughput Allocator,Cumulative Success Rate (%),73.445,73.71,-0.265,0.001809,0.003347,Yes
+Greedy Throughput Allocator,High Priority Success (%),67.4371,66.7623,0.6748,0.00939,0.010839,Yes
+Greedy Throughput Allocator,Average Jain Fairness Index,0.5814,0.4459,0.1355,0.0,0.0,Yes
+Greedy Throughput Allocator,Final Min Battery (%),0.0311,0.0389,-0.0078,0.308333,0.342283,No
+Priority-Based Allocator,First Depletion Slot,22.76,15.92,6.84,0.0,0.0,Yes
+Priority-Based Allocator,Cumulative Success Rate (%),73.445,73.74,-0.295,0.000112,0.000199,Yes
+Priority-Based Allocator,High Priority Success (%),67.4371,66.4021,1.035,6e-05,0.000111,Yes
+Priority-Based Allocator,Average Jain Fairness Index,0.5814,0.4699,0.1115,0.0,0.0,Yes
+Priority-Based Allocator,Final Min Battery (%),0.0311,0.0281,0.003,0.661405,0.174988,No
+Static-MO Allocator,First Depletion Slot,22.76,22.36,0.4,2.4e-05,0.000105,Yes
+Static-MO Allocator,Cumulative Success Rate (%),73.445,73.415,0.03,0.537025,0.49831,No
+Static-MO Allocator,High Priority Success (%),67.4371,67.3504,0.0867,0.479499,0.495482,No
+Static-MO Allocator,Average Jain Fairness Index,0.5814,0.5747,0.0067,1e-06,2e-06,Yes
+Static-MO Allocator,Final Min Battery (%),0.0311,0.0292,0.0019,0.75394,0.625368,No

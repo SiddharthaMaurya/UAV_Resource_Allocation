@@ -1,0 +1,101 @@
+Task Count,Baseline,Metric,AMORA Mean,Baseline Mean,Mean Diff (AMORA - Baseline),Paired t-test p,Wilcoxon p,Significant (p<0.05)
+10,Round-Robin Allocator,Success Rate (%),96.5,97.0,-0.5,0.02459,0.025347,Yes
+10,Round-Robin Allocator,High Priority Success (%),90.4833,91.15,-0.6667,0.088135,0.10247,No
+10,Round-Robin Allocator,Jain Fairness Index,0.6877,0.8604,-0.1727,0.0,0.0,Yes
+10,Round-Robin Allocator,Min Remaining Battery (%),49.7508,47.034,2.7168,0.0,0.0,Yes
+10,Round-Robin Allocator,Average Delay (s),6.1348,7.5657,-1.4309,0.0,0.0,Yes
+10,Greedy Throughput Allocator,Success Rate (%),96.5,96.8,-0.3,0.083249,0.083265,No
+10,Greedy Throughput Allocator,High Priority Success (%),90.4833,90.7333,-0.25,0.319748,0.317311,No
+10,Greedy Throughput Allocator,Jain Fairness Index,0.6877,0.5754,0.1123,0.0,0.0,Yes
+10,Greedy Throughput Allocator,Min Remaining Battery (%),49.7508,49.486,0.2648,0.011831,0.012129,Yes
+10,Greedy Throughput Allocator,Average Delay (s),6.1348,5.6566,0.4782,0.0,0.0,Yes
+10,Priority-Based Allocator,Success Rate (%),96.5,96.7,-0.2,0.15834,0.157299,No
+10,Priority-Based Allocator,High Priority Success (%),90.4833,90.4833,0.0,1.0,1.0,No
+10,Priority-Based Allocator,Jain Fairness Index,0.6877,0.6088,0.0789,0.0,0.0,Yes
+10,Priority-Based Allocator,Min Remaining Battery (%),49.7508,49.4888,0.262,0.008664,0.015909,Yes
+10,Priority-Based Allocator,Average Delay (s),6.1348,5.6596,0.4752,0.0,0.0,Yes
+10,Static-MO Allocator,Success Rate (%),96.5,96.6,-0.1,0.319748,0.317311,No
+10,Static-MO Allocator,High Priority Success (%),90.4833,90.4833,0.0,1.0,1.0,No
+10,Static-MO Allocator,Jain Fairness Index,0.6877,0.6997,-0.012,0.05059,0.019615,Yes
+10,Static-MO Allocator,Min Remaining Battery (%),49.7508,49.6668,0.084,0.128194,0.157811,No
+10,Static-MO Allocator,Average Delay (s),6.1348,6.0836,0.0512,0.060607,0.076649,No
+20,Round-Robin Allocator,Success Rate (%),89.05,89.6,-0.55,0.078075,0.078169,No
+20,Round-Robin Allocator,High Priority Success (%),88.3135,90.8107,-2.4972,0.000388,0.001814,Yes
+20,Round-Robin Allocator,Jain Fairness Index,0.9773,0.9896,-0.0123,0.0,0.0,Yes
+20,Round-Robin Allocator,Min Remaining Battery (%),46.139,45.4147,0.7243,0.0,0.0,Yes
+20,Round-Robin Allocator,Average Delay (s),6.7976,7.4089,-0.6113,0.0,0.0,Yes
+20,Greedy Throughput Allocator,Success Rate (%),89.05,89.8,-0.75,0.010517,0.01123,Yes
+20,Greedy Throughput Allocator,High Priority Success (%),88.3135,88.6849,-0.3714,0.419096,0.30343,No
+20,Greedy Throughput Allocator,Jain Fairness Index,0.9773,0.9755,0.0018,0.580852,0.081564,No
+20,Greedy Throughput Allocator,Min Remaining Battery (%),46.139,45.9604,0.1786,0.102003,0.032534,Yes
+20,Greedy Throughput Allocator,Average Delay (s),6.7976,6.5755,0.2221,0.0,0.0,Yes
+20,Priority-Based Allocator,Success Rate (%),89.05,89.7,-0.65,0.015017,0.015777,Yes
+20,Priority-Based Allocator,High Priority Success (%),88.3135,88.3992,-0.0857,0.818063,0.734402,No
+20,Priority-Based Allocator,Jain Fairness Index,0.9773,0.9784,-0.0011,0.646506,0.2002,No
+20,Priority-Based Allocator,Min Remaining Battery (%),46.139,46.0054,0.1336,0.244107,0.257349,No
+20,Priority-Based Allocator,Average Delay (s),6.7976,6.5452,0.2524,0.0,0.0,Yes
+20,Static-MO Allocator,Success Rate (%),89.05,89.25,-0.2,0.319748,0.317311,No
+20,Static-MO Allocator,High Priority Success (%),88.3135,88.2563,0.0572,0.817284,0.654721,No
+20,Static-MO Allocator,Jain Fairness Index,0.9773,0.9785,-0.0012,0.337116,0.431269,No
+20,Static-MO Allocator,Min Remaining Battery (%),46.139,46.0352,0.1038,0.231518,0.325326,No
+20,Static-MO Allocator,Average Delay (s),6.7976,6.6665,0.1311,5e-06,7e-06,Yes
+30,Round-Robin Allocator,Success Rate (%),69.2001,68.9001,0.3,0.280768,0.311888,No
+30,Round-Robin Allocator,High Priority Success (%),85.2704,90.1956,-4.9252,0.0,0.0,Yes
+30,Round-Robin Allocator,Jain Fairness Index,0.9965,0.9974,-0.0009,0.062901,0.215488,No
+30,Round-Robin Allocator,Min Remaining Battery (%),45.0826,44.9953,0.0873,0.165276,0.450399,No
+30,Round-Robin Allocator,Average Delay (s),6.6781,7.1634,-0.4853,0.0,0.0,Yes
+30,Greedy Throughput Allocator,Success Rate (%),69.2001,68.6668,0.5333,0.048414,0.073826,No
+30,Greedy Throughput Allocator,High Priority Success (%),85.2704,85.1152,0.1552,0.678493,0.776029,No
+30,Greedy Throughput Allocator,Jain Fairness Index,0.9965,0.9973,-0.0008,0.18243,0.074875,No
+30,Greedy Throughput Allocator,Min Remaining Battery (%),45.0826,45.0891,-0.0065,0.92226,0.443412,No
+30,Greedy Throughput Allocator,Average Delay (s),6.6781,6.5496,0.1285,0.001718,0.001926,Yes
+30,Priority-Based Allocator,Success Rate (%),69.2001,68.4998,0.7003,0.009591,0.016214,Yes
+30,Priority-Based Allocator,High Priority Success (%),85.2704,85.0588,0.2116,0.514839,0.665532,No
+30,Priority-Based Allocator,Jain Fairness Index,0.9965,0.9971,-0.0006,0.159554,0.412074,No
+30,Priority-Based Allocator,Min Remaining Battery (%),45.0826,45.1385,-0.0559,0.352405,0.185948,No
+30,Priority-Based Allocator,Average Delay (s),6.6781,6.5339,0.1442,0.000962,0.001616,Yes
+30,Static-MO Allocator,Success Rate (%),69.2001,69.1999,0.0002,0.999267,0.889693,No
+30,Static-MO Allocator,High Priority Success (%),85.2704,85.1454,0.125,0.488478,0.59298,No
+30,Static-MO Allocator,Jain Fairness Index,0.9965,0.9969,-0.0004,0.284087,0.353265,No
+30,Static-MO Allocator,Min Remaining Battery (%),45.0826,45.0565,0.0261,0.604109,0.831923,No
+30,Static-MO Allocator,Average Delay (s),6.6781,6.6134,0.0647,0.036584,0.049879,Yes
+40,Round-Robin Allocator,Success Rate (%),55.125,54.875,0.25,0.440424,0.321403,No
+40,Round-Robin Allocator,High Priority Success (%),83.9437,89.0933,-5.1496,0.0,0.0,Yes
+40,Round-Robin Allocator,Jain Fairness Index,0.9989,0.999,-0.0001,0.412789,0.729968,No
+40,Round-Robin Allocator,Min Remaining Battery (%),44.8984,44.8339,0.0645,0.08818,0.148526,No
+40,Round-Robin Allocator,Average Delay (s),6.5324,7.0085,-0.4761,0.0,0.0,Yes
+40,Greedy Throughput Allocator,Success Rate (%),55.125,54.125,1.0,0.000255,0.000285,Yes
+40,Greedy Throughput Allocator,High Priority Success (%),83.9437,83.6039,0.3398,0.270354,0.183667,No
+40,Greedy Throughput Allocator,Jain Fairness Index,0.9989,0.999,-0.0001,0.641881,0.932153,No
+40,Greedy Throughput Allocator,Min Remaining Battery (%),44.8984,44.8808,0.0176,0.642668,0.986672,No
+40,Greedy Throughput Allocator,Average Delay (s),6.5324,6.5046,0.0278,0.477968,0.393822,No
+40,Priority-Based Allocator,Success Rate (%),55.125,54.375,0.75,0.004071,0.002589,Yes
+40,Priority-Based Allocator,High Priority Success (%),83.9437,83.6455,0.2982,0.300447,0.204673,No
+40,Priority-Based Allocator,Jain Fairness Index,0.9989,0.999,-0.0001,0.532978,0.922407,No
+40,Priority-Based Allocator,Min Remaining Battery (%),44.8984,44.8849,0.0135,0.699677,0.678999,No
+40,Priority-Based Allocator,Average Delay (s),6.5324,6.4316,0.1008,0.004469,0.009108,Yes
+40,Static-MO Allocator,Success Rate (%),55.125,54.975,0.15,0.43355,0.43119,No
+40,Static-MO Allocator,High Priority Success (%),83.9437,83.7692,0.1745,0.361364,0.248864,No
+40,Static-MO Allocator,Jain Fairness Index,0.9989,0.9989,0.0,0.777552,0.428016,No
+40,Static-MO Allocator,Min Remaining Battery (%),44.8984,44.8689,0.0295,0.309555,0.369254,No
+40,Static-MO Allocator,Average Delay (s),6.5324,6.5179,0.0145,0.532401,0.652164,No
+50,Round-Robin Allocator,Success Rate (%),45.58,45.32,0.26,0.339085,0.341011,No
+50,Round-Robin Allocator,High Priority Success (%),80.7508,86.487,-5.7362,0.0,0.0,Yes
+50,Round-Robin Allocator,Jain Fairness Index,0.9993,0.9994,-0.0001,0.371464,0.393412,No
+50,Round-Robin Allocator,Min Remaining Battery (%),44.808,44.7872,0.0208,0.550607,0.601792,No
+50,Round-Robin Allocator,Average Delay (s),6.4402,6.8885,-0.4483,0.0,0.0,Yes
+50,Greedy Throughput Allocator,Success Rate (%),45.58,43.96,1.62,0.0,0.0,Yes
+50,Greedy Throughput Allocator,High Priority Success (%),80.7508,80.5151,0.2357,0.593402,0.380893,No
+50,Greedy Throughput Allocator,Jain Fairness Index,0.9993,0.9993,0.0,0.688414,0.217172,No
+50,Greedy Throughput Allocator,Min Remaining Battery (%),44.808,44.8455,-0.0375,0.245085,0.274291,No
+50,Greedy Throughput Allocator,Average Delay (s),6.4402,6.387,0.0532,0.122456,0.215791,No
+50,Priority-Based Allocator,Success Rate (%),45.58,44.8,0.78,0.001534,0.001415,Yes
+50,Priority-Based Allocator,High Priority Success (%),80.7508,80.7943,-0.0435,0.898604,0.9364,No
+50,Priority-Based Allocator,Jain Fairness Index,0.9993,0.9994,-0.0001,0.265418,0.423082,No
+50,Priority-Based Allocator,Min Remaining Battery (%),44.808,44.7819,0.0261,0.407629,0.44966,No
+50,Priority-Based Allocator,Average Delay (s),6.4402,6.3884,0.0518,0.183668,0.110698,No
+50,Static-MO Allocator,Success Rate (%),45.58,45.22,0.36,0.08035,0.073176,No
+50,Static-MO Allocator,High Priority Success (%),80.7508,80.7355,0.0153,0.945683,0.875108,No
+50,Static-MO Allocator,Jain Fairness Index,0.9993,0.9993,0.0,0.530297,0.925312,No
+50,Static-MO Allocator,Min Remaining Battery (%),44.808,44.7829,0.0251,0.368732,0.272551,No
+50,Static-MO Allocator,Average Delay (s),6.4402,6.4054,0.0348,0.198574,0.175882,No

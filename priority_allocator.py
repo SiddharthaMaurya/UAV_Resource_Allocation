@@ -1,331 +1,375 @@
 import math
 
-import task
-
 
 class PriorityAllocator:
+    """Base UAV resource allocator with Air-to-Ground LoS/NLoS communication,
+    latency, energy, and priority-weighted utility models.
+    """
 
-    def can_handle_task(self ,uav ,task):
-        available_time = 10
+    # Communication model parameters
+    CARRIER_FREQUENCY = 2e9       # 2 GHz
+    SPEED_OF_LIGHT = 3e8          # m/s
+    REFERENCE_TEMPERATURE = 290   # Kelvin
 
-        max_capaity = uav.cpu * 1_000_000_000 * available_time
+    LOS_EXCESS_LOSS = 1.0         # dB
+    NLOS_EXCESS_LOSS = 20.0       # dB
 
-        if uav.current_load + task.cpu_cycles <= max_capaity:
-            return True
-        
-        return False
+    # Urban environment parameters
+    ENV_A = 9.61
+    ENV_B = 0.16
 
-    def calculate_transmission_delay(self, task , throughput):
+    # Battery and compute model parameters
+    BATTERY_CAPACITY = 1000.0     # Joules
+    SLOT_DURATION = 10.0          # seconds per scheduling slot
+    CPU_ACTIVE_POWER_W = 5.0      # Assumed CPU active power (Watts)
+    MAX_THROUGHPUT_REF = 250.0    # Mbps reference for normalization
 
+    # Default ground user position (used when task has no spatial coords)
+    USER_X = 200.0
+    USER_Y = 200.0
+
+    def __init__(self, verbose=False):
+        self.verbose = verbose
+
+    def _task_coords(self, task=None, user_x=None, user_y=None):
+        """Resolve ground user coordinates from explicit args, task, or defaults."""
+        if user_x is not None and user_y is not None:
+            return user_x, user_y
+        if task is not None:
+            return (
+                getattr(task, "user_x", self.USER_X),
+                getattr(task, "user_y", self.USER_Y),
+            )
+        return self.USER_X, self.USER_Y
+
+    # --------------------------------------------------
+    # CPU FEASIBILITY
+    # --------------------------------------------------
+
+    def max_cpu_capacity(self, uav):
+        return uav.cpu * 1e9 * self.SLOT_DURATION
+
+    def can_handle_task(self, uav, task):
+        return (
+            uav.current_load + task.cpu_cycles
+            <= self.max_cpu_capacity(uav)
+        )
+
+    # --------------------------------------------------
+    # DISTANCE AND ELEVATION
+    # --------------------------------------------------
+
+    def calculate_distance(self, uav, user_x=None, user_y=None):
+        ux, uy = self._task_coords(user_x=user_x, user_y=user_y)
+        horizontal_distance = math.sqrt(
+            (uav.x - ux) ** 2 + (uav.y - uy) ** 2
+        )
+        return math.sqrt(horizontal_distance ** 2 + uav.altitude ** 2)
+
+    def calculate_elevation_angle(self, uav, user_x=None, user_y=None):
+        ux, uy = self._task_coords(user_x=user_x, user_y=user_y)
+        horizontal_distance = math.sqrt(
+            (uav.x - ux) ** 2 + (uav.y - uy) ** 2
+        )
+        return math.degrees(math.atan2(uav.altitude, horizontal_distance))
+
+    # --------------------------------------------------
+    # LOS PROBABILITY
+    # --------------------------------------------------
+
+    def calculate_los_probability(self, elevation_angle):
+        a = self.ENV_A
+        b = self.ENV_B
+        return 1.0 / (1.0 + a * math.exp(-b * (elevation_angle - a)))
+
+    # --------------------------------------------------
+    # FREE SPACE & EXPECTED PATH LOSS
+    # --------------------------------------------------
+
+    def calculate_fspl(self, distance):
+        distance = max(distance, 1.0)
+        return 20.0 * math.log10(
+            (4.0 * math.pi * distance * self.CARRIER_FREQUENCY)
+            / self.SPEED_OF_LIGHT
+        )
+
+    def calculate_path_loss(self, uav, user_x=None, user_y=None):
+        ux, uy = self._task_coords(user_x=user_x, user_y=user_y)
+        distance = self.calculate_distance(uav, ux, uy)
+        elevation_angle = self.calculate_elevation_angle(uav, ux, uy)
+        los_probability = self.calculate_los_probability(elevation_angle)
+        fspl = self.calculate_fspl(distance)
+
+        los_path_loss = fspl + self.LOS_EXCESS_LOSS
+        nlos_path_loss = fspl + self.NLOS_EXCESS_LOSS
+
+        return (
+            los_probability * los_path_loss
+            + (1.0 - los_probability) * nlos_path_loss
+        )
+
+    # --------------------------------------------------
+    # POWER CONVERSIONS
+    # --------------------------------------------------
+
+    def dbm_to_watts(self, power_dbm):
+        return 10.0 ** ((power_dbm - 30.0) / 10.0)
+
+    def watts_to_dbm(self, power_watts):
+        if power_watts <= 0:
+            return float("-inf")
+        return 10.0 * math.log10(power_watts * 1000.0)
+
+    # --------------------------------------------------
+    # RECEIVED POWER, NOISE & SHANNON THROUGHPUT
+    # --------------------------------------------------
+
+    def calculate_received_power(
+        self, uav, distance=None, user_x=None, user_y=None
+    ):
+        ux, uy = self._task_coords(user_x=user_x, user_y=user_y)
+        path_loss = self.calculate_path_loss(uav, ux, uy)
+        received_power_dbm = uav.transmit_power - path_loss
+        return self.dbm_to_watts(received_power_dbm)
+
+    def calculate_noise_power(self, uav):
+        bandwidth_hz = uav.bandwidth * 1e6
+        thermal_noise_dbm = (
+            -174.0 + 10.0 * math.log10(bandwidth_hz) + uav.noise
+        )
+        return self.dbm_to_watts(thermal_noise_dbm)
+
+    def calculate_throughput(
+        self, uav, distance=None, user_x=None, user_y=None
+    ):
+        bandwidth_hz = uav.bandwidth * 1e6
+        received_power = self.calculate_received_power(
+            uav, distance=distance, user_x=user_x, user_y=user_y
+        )
+        noise_power = self.calculate_noise_power(uav)
+        snr = received_power / noise_power
+        rate = bandwidth_hz * math.log2(1.0 + snr)
+        return rate / 1e6
+
+    # --------------------------------------------------
+    # DELAY & ENERGY MODELS
+    # --------------------------------------------------
+
+    def calculate_transmission_delay(self, task, throughput):
         if throughput <= 0:
             return float("inf")
+        return (task.size_mb * 8.0) / throughput
 
-        delay = (task.size_mb * 8) / throughput
-
-        return delay
-
-    def calculate_computation_delay(self, task , uav):
-        cpu_frequency = uav.cpu * 1_000_000_000 #GHz to MHz 
-
-        delay = task.cpu_cycles / cpu_frequency
-
-        return delay
-
-
-    def calculate_energy(self, task, uav):
-
-        # Transmission energy
-        distance = self.calculate_distance(uav, 200, 200)
-        throughput = self.calculate_throughput(uav, distance)
-    
-        transmission_delay = self.calculate_transmission_delay(
-            task, throughput
-        )
-    
-        transmission_energy = (
-            uav.transmit_power * transmission_delay
-        )
-    
-        # Computation energy
-        computation_energy = (
-            task.cpu_cycles * 1e-9
-        )
-    
-        total_energy = (
-            transmission_energy + computation_energy
-        )
-    
-        return total_energy
+    def calculate_computation_delay(self, task, uav):
+        cpu_frequency = uav.cpu * 1e9
+        return task.cpu_cycles / cpu_frequency
 
     def calculate_delay(self, task, uav, throughput):
+        transmission_delay = self.calculate_transmission_delay(task, throughput)
+        computation_delay = self.calculate_computation_delay(task, uav)
+        return transmission_delay + computation_delay
 
-        transmission_delay = self.calculate_transmission_delay(task , throughput)
-
-        computation_delay = self.calculate_computation_delay(task , uav)
-
-        total_delay = transmission_delay + computation_delay
-
-        return total_delay
-    
-
-    
-
-    def calculate_distance(self, uav, user_x, user_y):
-        distance = math.sqrt(
-            (uav.x - user_x) ** 2 +
-            (uav.y - user_y) ** 2
+    def calculate_energy(self, task, uav):
+        ux, uy = self._task_coords(task=task)
+        distance = self.calculate_distance(uav, ux, uy)
+        throughput = self.calculate_throughput(
+            uav, distance=distance, user_x=ux, user_y=uy
         )
-        return distance
+        transmission_delay = self.calculate_transmission_delay(task, throughput)
+        transmit_power_w = self.dbm_to_watts(uav.transmit_power)
+        transmission_energy = transmit_power_w * transmission_delay
 
-    def calculate_path_loss(self, distance):
-        path_loss_exponent = 2.5
-        reference_distance = 10
+        computation_delay = self.calculate_computation_delay(task, uav)
+        computation_energy = self.CPU_ACTIVE_POWER_W * computation_delay
 
-        if distance < reference_distance:
-            distance = reference_distance
+        return transmission_energy + computation_energy
 
-        path_loss = (distance / reference_distance) ** path_loss_exponent
+    def energy_to_battery_percent(self, energy_joules):
+        return (energy_joules / self.BATTERY_CAPACITY) * 100.0
 
-        return path_loss
+    # --------------------------------------------------
+    # FEASIBILITY & RESOURCE COMMITMENT HELPERS
+    # --------------------------------------------------
 
-    def calculate_received_power(self, uav, distance):
-        path_loss = self.calculate_path_loss(distance)
+    def evaluate_candidate(self, uav, task):
+        """Evaluate communication, QoS, and resource feasibility for (uav, task).
 
-        return uav.transmit_power / path_loss
+        Returns a dict with metrics if all hard constraints pass, or None otherwise.
+        """
+        if uav.battery <= 0:
+            return None
 
-    def calculate_throughput(self, uav, distance):
+        if not self.can_handle_task(uav, task):
+            return None
 
-        bandwidth_hz = uav.bandwidth * 1_000_000
-
-        received_power = self.calculate_received_power(
-            uav, distance
+        ux, uy = self._task_coords(task=task)
+        distance = self.calculate_distance(uav, ux, uy)
+        throughput = self.calculate_throughput(
+            uav, distance=distance, user_x=ux, user_y=uy
         )
-
-        snr = received_power / uav.noise
-
-        rate = bandwidth_hz * math.log2(1 + snr)
-
-        return rate / 1_000_000
-
-    
-
-    # KEEP THIS FUNCTION
-    def calculate_utility(self, uav, distance, task):
-        throughput = self.calculate_throughput(uav, distance)
         delay = self.calculate_delay(task, uav, throughput)
-        
-        # Reject UAVs that cannot meet the task deadline
+
+        if delay > task.deadline:
+            return None
+
+        energy = self.calculate_energy(task, uav)
+        battery_required = self.energy_to_battery_percent(energy)
+
+        if uav.battery < battery_required:
+            if self.verbose:
+                print(f"UAV {uav.id} -> Insufficient battery")
+            return None
+
+        return {
+            "distance": distance,
+            "throughput": throughput,
+            "delay": delay,
+            "energy": energy,
+            "battery_required": battery_required,
+        }
+
+    def commit_allocation(self, uav, task, energy_used=None):
+        """Deduct CPU capacity and battery energy after selecting a UAV."""
+        if energy_used is None:
+            energy_used = self.calculate_energy(task, uav)
+        uav.current_load += task.cpu_cycles
+        uav.battery = max(
+            0.0, uav.battery - self.energy_to_battery_percent(energy_used)
+        )
+        return energy_used
+
+    # --------------------------------------------------
+    # PRIORITY UTILITY & ALLOCATION
+    # --------------------------------------------------
+
+    def calculate_utility(self, uav, distance, task):
+        ux, uy = self._task_coords(task=task)
+        throughput = self.calculate_throughput(
+            uav, distance=distance, user_x=ux, user_y=uy
+        )
+        delay = self.calculate_delay(task, uav, throughput)
+
         if delay > task.deadline:
             return float("-inf")
-        
+
         energy = self.calculate_energy(task, uav)
-        
-        # Normalize the metrics so they are comparable
-        max_throughput = 10.0  # Mbps; reference throughput
-        normalized_throughput = min(throughput / max_throughput, 1.0)
-        
+        normalized_throughput = min(throughput / self.MAX_THROUGHPUT_REF, 1.0)
         normalized_delay = delay / task.deadline
         normalized_energy = energy / 100.0
-        
-        # Measure how much of the UAV's CPU capacity is already occupied
-        max_capacity = uav.cpu * 1_000_000_000 * 10
-        
+
+        max_capacity = self.max_cpu_capacity(uav)
         if max_capacity > 0:
-            cpu_utilization = uav.current_load / max_capacity
+            cpu_utilization = min(
+                (uav.current_load + task.cpu_cycles) / max_capacity, 1.0
+            )
         else:
             cpu_utilization = 1.0
-        
-        cpu_utilization = min(cpu_utilization, 1.0)
-        
-        # Higher-priority tasks receive different trade-offs
+
         priority_weights = {
-            "High":   (0.50, 0.30, 0.20),
+            "High": (0.50, 0.30, 0.20),
             "Medium": (0.60, 0.20, 0.20),
-            "Low":    (0.70, 0.15, 0.15)
+            "Low": (0.70, 0.15, 0.15),
         }
-        
+
         w_throughput, w_delay, w_energy = priority_weights[task.priority]
-        
         w_cpu = 0.15
 
-        utility = (
+        return (
             w_throughput * normalized_throughput
             - w_delay * normalized_delay
             - w_energy * normalized_energy
             - w_cpu * cpu_utilization
         )
-        
-        return utility
 
-    def allocate(self, uavs , task):
-
-        user_x = 200
-        user_y = 200
-
+    def allocate(self, uavs, task):
         best_uav = None
         best_utility = float("-inf")
+        best_energy = None
 
         for uav in uavs:
-
-            if uav.battery <= 0:
-                print(f"UAV {uav.id} -> Insufficient battery")
-                continue
-        
-            if not self.can_handle_task(uav, task):
-                print(f"UAV {uav.id} -> Insufficient CPU capacity")
+            metrics = self.evaluate_candidate(uav, task)
+            if metrics is None:
                 continue
 
-            energy_required = self.calculate_energy(task, uav)
+            utility = self.calculate_utility(uav, metrics["distance"], task)
 
-            battery_capacity = 1000.0
-            battery_required_percent = (energy_required / battery_capacity) * 100
-        
-            if uav.battery < battery_required_percent:
-                print(f"UAV {uav.id} -> Insufficient battery")
-                continue
-
-
-        
-            if not self.can_handle_task(uav, task):
-
+            if self.verbose:
                 print(
                     f"UAV {uav.id} -> "
-                    f"Insufficient CPU capacity"
+                    f"Throughput: {metrics['throughput']:.2f} Mbps, "
+                    f"Distance: {metrics['distance']:.2f} m, "
+                    f"Delay: {metrics['delay']:.2f} s, "
+                    f"Utility: {utility:.4f}"
                 )
-
-                continue
-
-            distance = self.calculate_distance(
-                uav,
-                user_x,
-                user_y
-            )
-
-            throughput = self.calculate_throughput(
-                uav,
-                distance
-            )
-
-            delay = self.calculate_delay(
-                task ,
-                uav,
-                throughput
-            )
-
-            utility = self.calculate_utility(
-                uav,
-                distance,
-                task
-            )
-
-            print(
-                f"DEBUG Task | UAV {uav.id} | "
-                f"Throughput={throughput:.2f} Mbps | "
-                f"Utility={utility:.4f}"
-            )
-
-            print(
-                f"UAV {uav.id} -> "
-                f"Throughput: {throughput:.2f} Mbps, "
-                f"Distance: {distance:.2f} m, "
-                f"Delay: {delay:.2f} s, "
-                f"Utility: {utility:.4f}"
-            )
 
             if utility > best_utility:
                 best_utility = utility
                 best_uav = uav
+                best_energy = metrics["energy"]
 
         if best_uav is not None:
-            best_uav.current_load += task.cpu_cycles
-        
-            energy_used = self.calculate_energy(task, best_uav)
-        
-            battery_capacity = 1000.0
-            battery_used_percent = (energy_used / battery_capacity) * 100
-        
-            best_uav.battery -= battery_used_percent
-
-            print(
-                f"UAV {best_uav.id} -> "
-                f"Energy used: {energy_used:.4f} J, "
-                f"Remaining battery: {best_uav.battery:.2f}%"
-            )
-
+            energy_used = self.commit_allocation(best_uav, task, best_energy)
+            if self.verbose:
+                print(
+                    f"UAV {best_uav.id} -> "
+                    f"Energy used: {energy_used:.4f} J, "
+                    f"Remaining battery: {best_uav.battery:.2f}%"
+                )
 
         return best_uav
-    
 
 
+# --------------------------------------------------
+# GREEDY THROUGHPUT ALLOCATOR
+# --------------------------------------------------
 
 class GreedyThroughputAllocator(PriorityAllocator):
+    """Baseline that greedily picks the feasible UAV with highest throughput."""
 
     def allocate(self, uavs, task):
-
-        user_x = 200
-        user_y = 200
-
         best_uav = None
         best_throughput = float("-inf")
+        best_energy = None
 
         for uav in uavs:
-
-            # 1. Check battery availability
-            if uav.battery <= 0:
+            metrics = self.evaluate_candidate(uav, task)
+            if metrics is None:
                 continue
 
-            # 2. Check CPU capacity
-            if not self.can_handle_task(uav, task):
-                continue
-
-            # 3. Calculate energy required
-            energy_required = self.calculate_energy(task, uav)
-
-            battery_capacity = 1000.0
-            battery_required_percent = (
-                energy_required / battery_capacity
-            ) * 100
-
-            if uav.battery < battery_required_percent:
-                continue
-
-            # 4. Calculate distance and throughput
-            distance = self.calculate_distance(
-                uav, user_x, user_y
-            )
-
-            throughput = self.calculate_throughput(
-                uav, distance
-            )
-
-            # 5. Check deadline
-            delay = self.calculate_delay(
-                task, uav, throughput
-            )
-
-            if delay > task.deadline:
-                continue
-
-            # 6. Select the eligible UAV with highest throughput
-            if throughput > best_throughput:
-                best_throughput = throughput
+            if metrics["throughput"] > best_throughput:
+                best_throughput = metrics["throughput"]
                 best_uav = uav
+                best_energy = metrics["energy"]
 
-        # 7. Update resources after allocation
         if best_uav is not None:
-
-            best_uav.current_load += task.cpu_cycles
-
-            energy_used = self.calculate_energy(
-                task, best_uav
-            )
-
-            battery_capacity = 1000.0
-
-            battery_used_percent = (
-                energy_used / battery_capacity
-            ) * 100
-
-            best_uav.battery -= battery_used_percent
+            self.commit_allocation(best_uav, task, best_energy)
 
         return best_uav
+
+
+# --------------------------------------------------
+# ROUND-ROBIN ALLOCATOR
+# --------------------------------------------------
+
+class RoundRobinAllocator(PriorityAllocator):
+    """Classical cyclic load-balancing baseline over feasible UAVs."""
+
+    def __init__(self, verbose=False):
+        super().__init__(verbose=verbose)
+        self._cursor = 0
+
+    def allocate(self, uavs, task):
+        if not uavs:
+            return None
+
+        n = len(uavs)
+        for offset in range(n):
+            idx = (self._cursor + offset) % n
+            uav = uavs[idx]
+            metrics = self.evaluate_candidate(uav, task)
+            if metrics is not None:
+                self.commit_allocation(uav, task, metrics["energy"])
+                self._cursor = (idx + 1) % n
+                return uav
+
+        return None

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 README.md
 
 
@@ -195,3 +196,88 @@ Base-paper DOI supplied for this project: 10.1109/JIOT.2025.3597502
 
 Author
 Siddhartha Maurya
+=======
+# UAV Resource Allocation — AMORA Framework
+
+Python simulation, benchmarking, and statistical evaluation framework for **Adaptive Multi-Objective Resource Allocation (AMORA)** in heterogeneous Unmanned Aerial Vehicle (UAV)-assisted Mobile Edge Computing (MEC) networks.
+
+---
+
+## 1. Research Overview & Key Novelty
+
+Traditional UAV task offloading heuristics optimize single metrics (e.g., **Greedy Throughput** maximizes wireless rate, causing hot-spot overloading and rapid UAV battery exhaustion) or enforce rigid balancing (**Round-Robin**, which ignores channel quality and task deadlines). Even static multi-objective utility schemes rely on fixed priority weights that fail to adapt as UAV batteries deplete or compute queues saturate.
+
+**AMORA (`AMORAAllocator`)** introduces a **state-conditioned adaptive multi-attribute utility framework** with:
+1. **Hard QoS & Resource Admission Control:** Enforces battery availability, per-slot CPU cycle capacity (`10 s` scheduling slot), energy feasibility, and strict task deadline satisfaction prior to scoring.
+2. **4-Objective Bounded Utility Formulation:** Jointly evaluates normalized wireless throughput ($S_{\text{thr}}$), deadline slack ($S_{\text{del}}$), combined task energy efficiency & post-task residual battery health ($S_{\text{eng}}$), and projected CPU load balance ($S_{\text{load}}$).
+3. **Triple-Trigger State-Adaptive Weight Modulation:** Dynamically shifts the unified task-level weight vector $\mathbf{w}(t, \mathcal{U})$ based on:
+   - **Deadline Urgency** ($\delta_t$): prioritizes low-latency UAVs for tight-deadline / High-priority tasks,
+   - **Fleet Battery Stress** ($\bar{d}_B$, weighted toward the weakest UAV): elevates energy & battery preservation as batteries deplete, extending network lifetime,
+   - **Fleet CPU Congestion** ($\bar{\rho}$): elevates load balancing as average slot utilization rises.
+4. **Pareto-Consistent Candidate Comparison:** Evaluates all candidate UAVs under the same state-adapted normalized weights per task, preventing per-UAV weight distortion while preserving monotonic battery protection.
+
+---
+
+## 2. Project Structure
+
+| File | Purpose |
+| :--- | :--- |
+| [uav.py](uav.py) | `UAV` state model (3D coordinates, battery %, CPU GHz, bandwidth, Tx power, noise figure, slot load reset) |
+| [task.py](task.py) | `Task` generator supporting fixed hotspot and spatially distributed ground users (`spatial=True`) |
+| [priority_allocator.py](priority_allocator.py) | Urban Air-to-Ground LoS/NLoS Shannon channel, delay/energy physics, `PriorityAllocator`, `GreedyThroughputAllocator`, `RoundRobinAllocator` |
+| [amora_allocator.py](amora_allocator.py) | `StaticMOAllocator` (non-adaptive ablation baseline) and `AMORAAllocator` (proposed adaptive algorithm) |
+| [main.py](main.py) | 5-algorithm single-slot benchmark, CSV export (`algorithm_comparison.csv`), and summary plots |
+| [experiment.py](experiment.py) | 100-seed spatial scaling study (`10–50` tasks) + 50-mission multi-slot lifetime study (`40` slots × `10` tasks) + paired t-test & Wilcoxon significance testing |
+| [visualize.py](visualize.py) | Publication-ready figures saved to `plots/` and root PNGs |
+| [communication_test.py](communication_test.py) | Standalone Air-to-Ground channel validation across the 5 UAVs |
+| [diagnostic.py](diagnostic.py) | Per-task/per-UAV feasibility diagnostic table |
+| [tests/test_allocation.py](tests/test_allocation.py) | Unit tests covering physics, constraints, AMORA monotonicity, and end-to-end runs |
+
+---
+
+## 3. Experimental Findings (Reproducible)
+
+### A. Multi-Slot Battery-Constrained Mission (`50` Missions × `40` Slots × `10` Spatial Tasks/Slot)
+From [multislot_summary.csv](multislot_summary.csv) and [statistical_tests_multislot.csv](statistical_tests_multislot.csv):
+
+| Algorithm | First Depletion Slot (Mean ± Std) | Avg Jain's Fairness | High-Priority Success (%) | High-Priority Avg Delay (s) |
+| :--- | :---: | :---: | :---: | :---: |
+| Round-Robin | 15.20 ± 1.36 | 0.5545 ± 0.0194 | 69.17% | 6.1726 s |
+| Greedy Throughput | 14.10 ± 0.99 | 0.4459 ± 0.0093 | 66.76% | 5.3651 s |
+| Priority-Based | 15.92 ± 1.21 | 0.4699 ± 0.0090 | 66.40% | 5.3100 s |
+| Static-MO (Ablation) | 22.36 ± 0.72 | 0.5747 ± 0.0124 | 67.35% | 5.1276 s |
+| **AMORA (Proposed)** | **22.76 ± 0.62** | **0.5814 ± 0.0148** | **67.44%** | **5.1092 s** |
+
+- **+61.4% fleet lifetime** vs. Greedy ($+8.66$ slots, $p < 0.0001$), **+49.7%** vs. Round-Robin ($p < 0.0001$), **+43.0%** vs. Priority-Based ($p < 0.0001$), and statistically significant gain over Static-MO ablation ($p = 0.000105$).
+- Highest **Jain's Fairness Index** (`0.5814`, $p \le 2\times 10^{-6}$ vs. all baselines) and lowest **High-Priority Avg Delay** (`5.1092 s`).
+
+### B. Heavy-Load Scaling (`100` Seeds, Spatial Users, [repeated_experiment_results.csv](repeated_experiment_results.csv))
+- At **40 tasks/slot**: AMORA achieves `55.13%` success vs. Greedy `54.13%` ($p = 0.000285$) and Priority `54.38%` ($p = 0.002589$).
+- At **50 tasks/slot**: AMORA achieves `45.58%` success vs. Greedy `43.96%` ($p < 10^{-6}$) and Priority `44.80%` ($p = 0.001415$), with the lowest energy per successful task (`11.56 J`).
+
+---
+
+## 4. Quick Start
+
+```bash
+pip install -r requirements.txt
+
+# 1. Validate the Air-to-Ground communication model
+python communication_test.py
+
+# 2. Run single-slot 5-algorithm comparison
+python main.py
+
+# 3. Run full Monte Carlo scaling, multi-slot lifetime, statistical tests & plots
+python experiment.py
+
+# 4. Run automated unit tests
+python -m unittest discover -s tests -v
+```
+
+Generated figures are saved in [plots/](plots/):
+- `plots/algorithm_comparison.png`
+- `plots/scaling_comparison.png`
+- `plots/multislot_lifetime.png`
+- `plots/ablation_priority_qos.png`
+>>>>>>> 0df902e (Added a 3rd algorithm amora - adaptive multi-objective resource allocation)

@@ -1,0 +1,307 @@
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+\graphicspath{{../plots/}{plots/}{../}{./}}
+
+% ==============================================================================
+% Clean Blue Theme (Minimal & Airy)
+% ==============================================================================
+\usetheme{default}
+\usecolortheme{default}
+
+\definecolor{PrimaryBlue}{HTML}{134678}
+\definecolor{DeepNavy}{HTML}{0B2545}
+\definecolor{SkyAccent}{HTML}{2B6CB0}
+\definecolor{IceBlue}{HTML}{EEF4FA}
+\definecolor{GrayText}{HTML}{4B5563}
+
+\setbeamercolor{normal text}{fg=DeepNavy, bg=white}
+\setbeamercolor{structure}{fg=PrimaryBlue}
+\setbeamercolor{palette primary}{bg=PrimaryBlue, fg=white}
+\setbeamercolor{palette secondary}{bg=SkyAccent, fg=white}
+\setbeamercolor{frametitle}{fg=white, bg=PrimaryBlue}
+\setbeamercolor{title}{fg=white, bg=PrimaryBlue}
+\setbeamercolor{subtitle}{fg=IceBlue}
+\setbeamercolor{author}{fg=DeepNavy}
+\setbeamercolor{institute}{fg=GrayText}
+\setbeamercolor{date}{fg=GrayText}
+\setbeamercolor{itemize item}{fg=SkyAccent}
+\setbeamercolor{itemize subitem}{fg=PrimaryBlue}
+\setbeamercolor{enumerate item}{fg=PrimaryBlue}
+\setbeamercolor{section in toc}{fg=DeepNavy}
+\setbeamercolor{section number projected}{bg=PrimaryBlue, fg=white}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{section in toc}[sections numbered]
+
+% Clean blue title card on slide 1
+\setbeamertemplate{title page}{
+  \vfill
+  \begin{beamercolorbox}[sep=14pt,center,rounded=true]{title}
+    {\Large\bfseries\inserttitle\par}
+    \vspace{0.4em}
+    {\normalsize\color{IceBlue}\insertsubtitle\par}
+  \end{beamercolorbox}
+  \vspace{1.2em}
+  \centering
+  {\normalsize\color{DeepNavy}\insertauthor\par}
+  \vspace{0.4em}
+  {\small\color{GrayText}\insertinstitute\par}
+  \vspace{0.4em}
+  {\footnotesize\color{GrayText}\insertdate\par}
+  \vfill
+}
+
+% Clean full-width blue header bar on content slides
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.6ex,dp=1.0ex,leftskip=1.2em]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle%
+  \end{beamercolorbox}%
+}
+
+% Minimal blue accent footline with slide counter
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.75\paperwidth,ht=2.2ex,dp=0.9ex,left,leftskip=1.2em]{author in head/foot}%
+      \scriptsize\color{GrayText}\insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.2ex,dp=0.9ex,right,rightskip=1.2em]{date in head/foot}%
+      \scriptsize\color{PrimaryBlue}\textbf{\insertframenumber{} / \inserttotalframenumber}
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+% ==============================================================================
+% Metadata
+% ==============================================================================
+\title[AMORA: UAV Resource Allocation]{AMORA: State-Adaptive Resource Allocation for UAV Edge Computing}
+\subtitle{Project Presentation}
+\author{Siddhartha Maurya \\[0.2em] \small\textit{Submitted to: Dr.\ Abhishek Bajpai}}
+\institute{Department of Computer Science and Engineering, Rajkiya Engineering College, Kannauj}
+\date{\today}
+
+\begin{document}
+
+% --- SLIDE 1: TITLE -----------------------------------------------------------
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% --- SLIDE 2: TABLE OF CONTENTS -----------------------------------------------
+\begin{frame}{Table of Contents}
+  \vspace{0.5em}
+  \large
+  \tableofcontents
+\end{frame}
+
+% ==============================================================================
+\section{Introduction \& Motivation}
+% ==============================================================================
+
+% --- SLIDE 3: PROBLEM & MOTIVATION --------------------------------------------
+\begin{frame}{Problem \& Motivation}
+  \textbf{\color{PrimaryBlue}Why UAV-Assisted Edge Computing?}
+  \begin{itemize}
+    \item UAVs provide rapid wireless coverage and edge compute where ground stations fail or overload.
+    \item \textbf{Core Challenge:} UAVs have limited batteries, CPU, and bandwidth.
+  \end{itemize}
+
+  \vspace{0.8em}
+  \textbf{\color{PrimaryBlue}Limitations of Existing Schedulers:}
+  \begin{itemize}
+    \item \textbf{Greedy Throughput:} Overloads strong UAVs $\rightarrow$ rapid battery death.
+    \item \textbf{Round-Robin:} Ignores link quality and battery $\rightarrow$ high latency ($7.11\text{ s}$).
+    \item \textbf{Static Weights:} Cannot adapt when batteries drain or load spikes.
+  \end{itemize}
+
+  \vspace{0.8em}
+  \textbf{\color{PrimaryBlue}Goal:} Jointly optimize latency QoS, fairness, and fleet lifetime in $\mathcal{O}(M)$ time.
+\end{frame}
+
+% ==============================================================================
+\section{System Model \& Architecture}
+% ==============================================================================
+
+% --- SLIDE 4: ARCHITECTURE ----------------------------------------------------
+\begin{frame}{System Architecture}
+  \centering
+  \includegraphics[width=0.94\textwidth, height=0.76\textheight, keepaspectratio]{project_architecture.png}
+
+  \vspace{0.3em}
+  {\small\color{GrayText} End-to-end flow: Task/Fleet Model $\rightarrow$ A2G Physics $\rightarrow$ Admission Gate $\rightarrow$ AMORA $\rightarrow$ Evaluation.}
+\end{frame}
+
+% --- SLIDE 5: SYSTEM MODEL ----------------------------------------------------
+\begin{frame}{System Model \& Constraints}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{PrimaryBlue}Setup ($500 \times 500\text{ m}^2$)}
+      \begin{itemize}
+        \item $M = 5$ heterogeneous UAVs ($1.5$--$3.0\text{ GHz}$ CPU, $6$--$20\text{ MHz}$ BW, $50$--$95\%$ battery).
+        \item $10\text{ s}$ scheduling slots; battery persists across slots.
+        \item Tasks have size $S_t$, CPU cycles $C_t$, priority (High/Med/Low), and deadline $D_{\max,t}$.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{PrimaryBlue}Physics \& Admission Gate}
+      \begin{itemize}
+        \item Urban LoS/NLoS path loss + Shannon rate $R_{u,t}$.
+        \item Total delay $D_{u,t} = D^{\text{tx}}_{u,t} + D^{\text{comp}}_{u,t}$ and energy $E_{u,t}$.
+        \item \textbf{4 Hard Checks before ranking:}
+          \begin{enumerate}
+            \item Alive battery ($B_u > 0$)
+            \item Slot CPU capacity ($L_u + C_t \le f_u T_{\text{slot}}$)
+            \item Enough energy ($B_u \ge \Delta B_{u,t}$)
+            \item Deadline met ($D_{u,t} \le D_{\max,t}$)
+          \end{enumerate}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+\section{Proposed AMORA Framework}
+% ==============================================================================
+
+% --- SLIDE 6: PROPOSED AMORA FRAMEWORK ----------------------------------------
+\begin{frame}{Proposed Method: AMORA}
+  \textbf{\color{PrimaryBlue}1. Four Normalized Sub-Scores in $[0,1]$:}
+  \[
+    S_{\text{thr}} \text{ (rate)}, \quad
+    S_{\text{del}} \text{ (deadline slack)}, \quad
+    S_{\text{eng}} \text{ (energy + post-task battery)}, \quad
+    S_{\text{load}} \text{ (CPU headroom)}
+  \]
+
+  \vspace{0.5em}
+  \textbf{\color{PrimaryBlue}2. Triple-Trigger Adaptive Weights} (computed per task across the fleet):
+  \begin{itemize}
+    \item \textbf{Deadline Urgency ($\delta_t$):} boosts delay weight $w_{\text{del}}$ for tight deadlines.
+    \item \textbf{Battery Stress ($\bar{d}_B$):} boosts energy weight $w_{\text{eng}}$ as weakest UAV drains.
+    \item \textbf{CPU Pressure ($\bar{\rho}$):} boosts load-balance weight $w_{\text{load}}$ under congestion.
+  \end{itemize}
+
+  \vspace{0.5em}
+  \textbf{\color{PrimaryBlue}3. Selection:} $u^* = \arg\max_{u \in \mathcal{U}_{\text{feas}}} \sum_{k} w_k S_k(u,t)$ \quad (Complexity: $\mathcal{O}(M)$ per task).
+\end{frame}
+
+% ==============================================================================
+\section{Experimental Results}
+% ==============================================================================
+
+% --- SLIDE 7: SINGLE-SLOT RESULTS ---------------------------------------------
+\begin{frame}{Single-Slot Comparison (10 Tasks)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth, height=0.76\textheight, keepaspectratio]{algorithm_comparison.png}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \vspace{0.8em}
+      \textbf{\color{PrimaryBlue}Key Takeaways}
+      \begin{itemize}
+        \item All algorithms achieve \textbf{100\%} admission.
+        \item \textbf{Greedy} has lowest fairness ($0.59$).
+        \item \textbf{Round-Robin} drains UAV~5 ($45.63\%$) with highest delay ($7.11\text{ s}$).
+        \item \textbf{\textcolor{PrimaryBlue}{AMORA}} preserves UAV~5 at \textbf{50.00\%} with strong fairness (\textbf{0.76}).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- SLIDE 8: MULTI-SLOT LIFETIME ---------------------------------------------
+\begin{frame}{Multi-Slot Fleet Lifetime (50 Missions $\times$ 40 Slots)}
+  \centering
+  \includegraphics[width=0.92\textwidth, height=0.60\textheight, keepaspectratio]{multislot_lifetime.png}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{\textcolor{PrimaryBlue}{AMORA}} sustains the fleet until slot \textbf{22.76}: \textbf{+61.4\%} over Greedy ($14.10$), \textbf{+49.7\%} over Round-Robin ($15.20$), and \textbf{+43.0\%} over Priority ($15.92$) ($p < 10^{-4}$).
+    \item Achieves highest Jain's Fairness (\textbf{0.5814}) and lowest High-priority delay (\textbf{5.11 s}).
+  \end{itemize}
+\end{frame}
+
+% --- SLIDE 9: ABLATION STUDY --------------------------------------------------
+\begin{frame}{Ablation Study: Adaptive vs.\ Static Weights}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth, height=0.76\textheight, keepaspectratio]{ablation_priority_qos.png}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \vspace{0.8em}
+      \textbf{\color{PrimaryBlue}Does Adaptation Matter?}
+      \begin{itemize}
+        \item \textbf{Static-MO} uses identical sub-scores but fixed weights.
+        \item \textbf{\textcolor{PrimaryBlue}{AMORA}} significantly beats Static-MO in:
+          \begin{itemize}
+            \item Fleet lifetime ($22.76$ vs.\ $22.36$, $p = 1.05\times 10^{-4}$)
+            \item Jain's Fairness ($0.5814$ vs.\ $0.5747$, $p = 2\times 10^{-6}$)
+          \end{itemize}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- SLIDE 10: CONGESTION SCALING ---------------------------------------------
+\begin{frame}{Scaling Under Congestion (100 Seeds)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth, height=0.76\textheight, keepaspectratio]{scaling_comparison.png}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \vspace{0.8em}
+      \textbf{\color{PrimaryBlue}Heavy-Load Results (40--50 Tasks)}
+      \begin{itemize}
+        \item At \textbf{40 tasks/slot}: \textbf{55.13\%} success (beats Greedy $54.13\%$, $p < 10^{-3}$).
+        \item At \textbf{50 tasks/slot}: Highest admission (\textbf{45.58\%} vs.\ Greedy $43.96\%$, $p < 10^{-6}$).
+        \item Lowest energy per task at peak load (\textbf{11.56 J}).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+\section{Conclusion \& Future Work}
+% ==============================================================================
+
+% --- SLIDE 11: CONCLUSION & FUTURE WORK ---------------------------------------
+\begin{frame}{Conclusion \& Future Work}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{PrimaryBlue}Conclusion}
+      \begin{itemize}
+        \item AMORA balances QoS delay, fairness, and battery lifetime in $\mathcal{O}(M)$ time.
+        \item Extends fleet lifetime by \textbf{43\%--61\%} over baselines with verified statistical significance.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{PrimaryBlue}Future Work}
+      \begin{itemize}
+        \item Online 3D UAV trajectory optimization.
+        \item Cross-slot task queues \& hover propulsion energy.
+        \item Decentralized multi-agent swarm control.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{1.8em}
+  \centering
+  \begin{beamercolorbox}[sep=10pt,center,rounded=true,wd=0.65\textwidth]{title}
+    {\Large\textbf{Thank You!}} \\[0.2em]
+    {\small\color{IceBlue} Questions \& Discussion $\cdot$ \texttt{siddharthamaurya496@gmail.com}}
+  \end{beamercolorbox}
+\end{frame}
+
+\end{document}

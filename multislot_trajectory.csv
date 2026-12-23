@@ -1,0 +1,201 @@
+Algorithm,Slot,Min Battery (%) Mean,Min Battery (%) Std,Avg Battery (%) Mean,Cumulative Success Rate (%) Mean
+Round-Robin Allocator,1,46.9365,1.1692,71.2364,97.4
+Round-Robin Allocator,2,44.0027,1.6369,68.4804,97.1
+Round-Robin Allocator,3,40.8741,1.8041,65.7807,96.8667
+Round-Robin Allocator,4,37.8208,2.1113,63.0883,96.4
+Round-Robin Allocator,5,34.8271,2.4518,60.4838,96.28
+Round-Robin Allocator,6,31.6841,2.8221,57.7622,96.3667
+Round-Robin Allocator,7,28.6384,3.1543,55.0437,96.4286
+Round-Robin Allocator,8,25.5088,3.2149,52.4248,96.5
+Round-Robin Allocator,9,22.1244,3.4221,49.75,96.4444
+Round-Robin Allocator,10,19.3085,3.5793,47.096,96.44
+Round-Robin Allocator,11,16.1508,3.72,44.4895,96.4545
+Round-Robin Allocator,12,12.9344,3.9495,41.7555,96.5667
+Round-Robin Allocator,13,10.0842,3.9055,39.1489,96.4769
+Round-Robin Allocator,14,7.0404,3.8539,36.459,96.5571
+Round-Robin Allocator,15,4.434,3.5107,33.8127,96.6533
+Round-Robin Allocator,16,2.2253,2.4477,31.2456,96.65
+Round-Robin Allocator,17,1.2194,1.5425,28.7203,96.6118
+Round-Robin Allocator,18,0.807,1.0351,26.1838,96.6667
+Round-Robin Allocator,19,0.5282,0.6538,23.7296,96.6842
+Round-Robin Allocator,20,0.3598,0.4139,21.3255,96.69
+Round-Robin Allocator,21,0.2519,0.2092,18.9778,96.619
+Round-Robin Allocator,22,0.2131,0.1767,16.5968,96.5545
+Round-Robin Allocator,23,0.1896,0.1637,14.3762,96.4522
+Round-Robin Allocator,24,0.177,0.1537,12.1363,96.4167
+Round-Robin Allocator,25,0.1506,0.1428,10.0284,96.248
+Round-Robin Allocator,26,0.1142,0.1162,8.0694,95.9769
+Round-Robin Allocator,27,0.0967,0.1079,6.1195,95.8519
+Round-Robin Allocator,28,0.0907,0.1036,4.2499,95.6143
+Round-Robin Allocator,29,0.0721,0.0708,2.6204,95.1103
+Round-Robin Allocator,30,0.0643,0.0697,1.3165,94.0733
+Round-Robin Allocator,31,0.047,0.0482,0.5451,92.4581
+Round-Robin Allocator,32,0.0429,0.0461,0.2427,90.1063
+Round-Robin Allocator,33,0.0383,0.0375,0.1671,87.5333
+Round-Robin Allocator,34,0.0366,0.0373,0.1569,85.0
+Round-Robin Allocator,35,0.0334,0.0338,0.1513,82.5943
+Round-Robin Allocator,36,0.03,0.0305,0.1458,80.3278
+Round-Robin Allocator,37,0.029,0.0304,0.1425,78.173
+Round-Robin Allocator,38,0.0284,0.0305,0.1415,76.1211
+Round-Robin Allocator,39,0.0284,0.0305,0.1415,74.1692
+Round-Robin Allocator,40,0.0284,0.0305,0.1404,72.32
+Greedy Throughput Allocator,1,49.2724,1.3362,71.5658,97.4
+Greedy Throughput Allocator,2,48.6371,1.6131,69.1711,97.0
+Greedy Throughput Allocator,3,46.7725,1.4152,66.8114,96.8
+Greedy Throughput Allocator,4,43.5765,1.892,64.4933,96.3
+Greedy Throughput Allocator,5,39.6722,2.1804,62.2535,96.2
+Greedy Throughput Allocator,6,35.7456,2.476,59.8671,96.3
+Greedy Throughput Allocator,7,31.8436,2.5867,57.5136,96.3714
+Greedy Throughput Allocator,8,27.8539,2.8267,55.2371,96.45
+Greedy Throughput Allocator,9,23.9562,3.0984,52.9349,96.4
+Greedy Throughput Allocator,10,19.889,3.18,50.603,96.4
+Greedy Throughput Allocator,11,15.8565,3.4102,48.3559,96.4182
+Greedy Throughput Allocator,12,11.7155,3.6391,45.9853,96.5333
+Greedy Throughput Allocator,13,7.5751,3.8796,43.7117,96.4462
+Greedy Throughput Allocator,14,3.9437,3.2706,41.368,96.5286
+Greedy Throughput Allocator,15,1.5852,2.0596,39.0875,96.6133
+Greedy Throughput Allocator,16,0.5252,0.8236,36.9027,96.6125
+Greedy Throughput Allocator,17,0.3032,0.2564,34.7134,96.5529
+Greedy Throughput Allocator,18,0.2516,0.1862,32.3736,96.6111
+Greedy Throughput Allocator,19,0.2203,0.1667,30.1224,96.5684
+Greedy Throughput Allocator,20,0.107,0.0865,27.7326,96.21
+Greedy Throughput Allocator,21,0.089,0.0749,25.3487,95.7048
+Greedy Throughput Allocator,22,0.0788,0.0648,22.8459,95.2818
+Greedy Throughput Allocator,23,0.0705,0.0594,20.4912,94.8435
+Greedy Throughput Allocator,24,0.0657,0.0544,18.033,94.5333
+Greedy Throughput Allocator,25,0.0652,0.0546,15.565,94.2
+Greedy Throughput Allocator,26,0.0643,0.0547,13.2038,93.7538
+Greedy Throughput Allocator,27,0.0638,0.0552,10.8608,93.4741
+Greedy Throughput Allocator,28,0.0621,0.0557,8.4593,93.25
+Greedy Throughput Allocator,29,0.0621,0.0557,6.2783,92.9241
+Greedy Throughput Allocator,30,0.0567,0.0487,4.2631,92.34
+Greedy Throughput Allocator,31,0.0547,0.0478,2.5506,91.6065
+Greedy Throughput Allocator,32,0.0517,0.0479,1.2779,90.4313
+Greedy Throughput Allocator,33,0.0489,0.0466,0.5379,88.6606
+Greedy Throughput Allocator,34,0.0483,0.0464,0.2739,86.4529
+Greedy Throughput Allocator,35,0.0456,0.0451,0.1753,84.1486
+Greedy Throughput Allocator,36,0.0416,0.0407,0.1594,81.85
+Greedy Throughput Allocator,37,0.0405,0.0408,0.153,79.6595
+Greedy Throughput Allocator,38,0.0405,0.0408,0.1499,77.5737
+Greedy Throughput Allocator,39,0.0396,0.0408,0.148,75.5949
+Greedy Throughput Allocator,40,0.0389,0.0409,0.1472,73.71
+Priority-Based Allocator,1,49.4015,1.0044,71.5774,97.4
+Priority-Based Allocator,2,48.8792,1.3614,69.1983,97.0
+Priority-Based Allocator,3,47.7613,1.4869,66.8732,96.8
+Priority-Based Allocator,4,45.0217,1.9123,64.5668,96.3
+Priority-Based Allocator,5,41.5795,2.2104,62.3453,96.2
+Priority-Based Allocator,6,38.2328,2.6571,59.9972,96.3
+Priority-Based Allocator,7,34.9947,2.8534,57.6711,96.3714
+Priority-Based Allocator,8,31.4243,3.1374,55.4166,96.45
+Priority-Based Allocator,9,27.8578,3.2923,53.1455,96.4
+Priority-Based Allocator,10,24.1824,3.2255,50.8456,96.38
+Priority-Based Allocator,11,20.6323,3.5475,48.6073,96.4
+Priority-Based Allocator,12,17.049,3.8278,46.2837,96.5167
+Priority-Based Allocator,13,13.4561,4.1737,44.0223,96.4308
+Priority-Based Allocator,14,9.9075,4.1544,41.709,96.5143
+Priority-Based Allocator,15,6.5356,3.7589,39.4231,96.6133
+Priority-Based Allocator,16,3.671,3.152,37.2162,96.6125
+Priority-Based Allocator,17,1.631,1.8366,34.9873,96.5647
+Priority-Based Allocator,18,0.5674,0.6474,32.663,96.6222
+Priority-Based Allocator,19,0.3526,0.2941,30.4185,96.6
+Priority-Based Allocator,20,0.1539,0.1267,28.07,96.51
+Priority-Based Allocator,21,0.1187,0.1041,25.6675,96.0476
+Priority-Based Allocator,22,0.0853,0.0773,23.1764,95.6182
+Priority-Based Allocator,23,0.0787,0.0732,20.806,95.1826
+Priority-Based Allocator,24,0.0683,0.0667,18.3518,94.8583
+Priority-Based Allocator,25,0.0667,0.0669,15.8735,94.52
+Priority-Based Allocator,26,0.0649,0.0644,13.5392,94.0538
+Priority-Based Allocator,27,0.0649,0.0644,11.1625,93.7926
+Priority-Based Allocator,28,0.0592,0.0605,8.6833,93.6286
+Priority-Based Allocator,29,0.0592,0.0605,6.3779,93.3655
+Priority-Based Allocator,30,0.0568,0.0601,4.1709,92.8667
+Priority-Based Allocator,31,0.0515,0.0567,2.301,92.1871
+Priority-Based Allocator,32,0.0429,0.047,1.0277,90.8875
+Priority-Based Allocator,33,0.0337,0.0374,0.4802,88.8364
+Priority-Based Allocator,34,0.0297,0.0341,0.2349,86.5529
+Priority-Based Allocator,35,0.0296,0.034,0.1746,84.1771
+Priority-Based Allocator,36,0.0296,0.034,0.1551,81.8833
+Priority-Based Allocator,37,0.0292,0.0336,0.1534,79.6757
+Priority-Based Allocator,38,0.0289,0.0337,0.1438,77.6
+Priority-Based Allocator,39,0.0289,0.0337,0.1414,75.6205
+Priority-Based Allocator,40,0.0281,0.0335,0.1386,73.74
+Static-MO Allocator,1,49.5644,0.9008,71.6089,97.4
+Static-MO Allocator,2,49.2806,0.9894,69.2533,97.1
+Static-MO Allocator,3,48.7148,1.4428,66.9081,96.8667
+Static-MO Allocator,4,48.3554,1.44,64.6354,96.35
+Static-MO Allocator,5,47.7092,1.4852,62.4132,96.24
+Static-MO Allocator,6,46.4477,1.6049,60.0723,96.3333
+Static-MO Allocator,7,45.1678,1.6054,57.7469,96.4
+Static-MO Allocator,8,43.4982,1.9604,55.4874,96.475
+Static-MO Allocator,9,41.3544,2.2214,53.1971,96.4
+Static-MO Allocator,10,39.1897,2.3002,50.889,96.4
+Static-MO Allocator,11,37.1189,2.3206,48.6492,96.4182
+Static-MO Allocator,12,34.918,2.5045,46.2893,96.5333
+Static-MO Allocator,13,32.6566,2.347,43.9862,96.4462
+Static-MO Allocator,14,30.2342,2.3441,41.6295,96.5286
+Static-MO Allocator,15,28.0927,2.2565,39.2781,96.6267
+Static-MO Allocator,16,25.4839,2.1683,37.0216,96.625
+Static-MO Allocator,17,22.7536,2.0082,34.7108,96.5882
+Static-MO Allocator,18,19.3965,2.1742,32.2812,96.6556
+Static-MO Allocator,19,15.7121,2.3662,29.9269,96.6737
+Static-MO Allocator,20,11.9593,2.5798,27.5159,96.7
+Static-MO Allocator,21,8.2214,2.4797,25.1424,96.6381
+Static-MO Allocator,22,4.2824,2.2571,22.6696,96.6091
+Static-MO Allocator,23,1.3999,1.4214,20.2261,96.5826
+Static-MO Allocator,24,0.2914,0.3394,17.563,96.525
+Static-MO Allocator,25,0.1609,0.1419,14.8549,96.328
+Static-MO Allocator,26,0.1353,0.0974,12.4073,95.8692
+Static-MO Allocator,27,0.1126,0.0819,9.8656,95.6741
+Static-MO Allocator,28,0.0941,0.0816,7.3539,95.4357
+Static-MO Allocator,29,0.0826,0.0717,5.0485,95.0138
+Static-MO Allocator,30,0.0638,0.0546,3.001,94.22
+Static-MO Allocator,31,0.0492,0.044,1.4646,92.9419
+Static-MO Allocator,32,0.0445,0.0428,0.6644,91.0062
+Static-MO Allocator,33,0.0407,0.0406,0.3189,88.6545
+Static-MO Allocator,34,0.0347,0.0322,0.2104,86.2118
+Static-MO Allocator,35,0.0325,0.0315,0.1562,83.84
+Static-MO Allocator,36,0.0323,0.0316,0.146,81.5389
+Static-MO Allocator,37,0.0317,0.0316,0.1449,79.3405
+Static-MO Allocator,38,0.0305,0.0311,0.1432,77.2579
+Static-MO Allocator,39,0.0294,0.0288,0.1405,75.2872
+Static-MO Allocator,40,0.0292,0.0287,0.1378,73.415
+AMORA Adaptive Allocator,1,49.664,0.8576,71.6308,97.4
+AMORA Adaptive Allocator,2,49.4167,1.0988,69.2896,97.0
+AMORA Adaptive Allocator,3,48.9512,1.4616,66.9667,96.8
+AMORA Adaptive Allocator,4,48.6944,1.4125,64.7097,96.3
+AMORA Adaptive Allocator,5,48.2258,1.5955,62.502,96.2
+AMORA Adaptive Allocator,6,47.3326,1.7508,60.1767,96.3
+AMORA Adaptive Allocator,7,46.2428,1.6963,57.873,96.3429
+AMORA Adaptive Allocator,8,44.7632,1.8951,55.6098,96.425
+AMORA Adaptive Allocator,9,42.9702,2.1238,53.3236,96.3556
+AMORA Adaptive Allocator,10,40.8508,2.2739,51.0164,96.32
+AMORA Adaptive Allocator,11,38.9595,2.3182,48.7705,96.3455
+AMORA Adaptive Allocator,12,36.9238,2.5838,46.41,96.4667
+AMORA Adaptive Allocator,13,34.7165,2.541,44.1085,96.3846
+AMORA Adaptive Allocator,14,32.5103,2.659,41.7464,96.4714
+AMORA Adaptive Allocator,15,30.0938,2.4139,39.3895,96.5733
+AMORA Adaptive Allocator,16,27.2972,2.347,37.1183,96.575
+AMORA Adaptive Allocator,17,24.122,2.1527,34.8035,96.5412
+AMORA Adaptive Allocator,18,20.4428,2.2226,32.3656,96.6111
+AMORA Adaptive Allocator,19,16.6922,2.1181,29.9945,96.6316
+AMORA Adaptive Allocator,20,12.9926,2.1947,27.5663,96.66
+AMORA Adaptive Allocator,21,9.4237,2.0769,25.1728,96.6
+AMORA Adaptive Allocator,22,5.6077,2.2133,22.6945,96.5818
+AMORA Adaptive Allocator,23,2.3878,1.853,20.2964,96.5565
+AMORA Adaptive Allocator,24,0.5934,0.6988,17.6698,96.5583
+AMORA Adaptive Allocator,25,0.2076,0.2076,14.9821,96.376
+AMORA Adaptive Allocator,26,0.1474,0.1092,12.5105,95.9692
+AMORA Adaptive Allocator,27,0.1296,0.0985,9.921,95.8
+AMORA Adaptive Allocator,28,0.1101,0.0868,7.2807,95.6429
+AMORA Adaptive Allocator,29,0.0911,0.0756,4.894,95.269
+AMORA Adaptive Allocator,30,0.07,0.0552,2.9827,94.2933
+AMORA Adaptive Allocator,31,0.0638,0.0559,1.599,92.8387
+AMORA Adaptive Allocator,32,0.0528,0.0482,0.7417,90.9062
+AMORA Adaptive Allocator,33,0.0497,0.0479,0.347,88.6242
+AMORA Adaptive Allocator,34,0.0421,0.0397,0.222,86.2118
+AMORA Adaptive Allocator,35,0.0378,0.0362,0.1692,83.84
+AMORA Adaptive Allocator,36,0.0366,0.0338,0.152,81.5444
+AMORA Adaptive Allocator,37,0.0355,0.0332,0.1477,79.3568
+AMORA Adaptive Allocator,38,0.0339,0.0323,0.1412,77.2895
+AMORA Adaptive Allocator,39,0.0339,0.0323,0.1393,75.3179
+AMORA Adaptive Allocator,40,0.0311,0.0302,0.1368,73.445

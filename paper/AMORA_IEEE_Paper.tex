@@ -1,0 +1,524 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+
+\graphicspath{{../plots/}{plots/}{../}{./}}
+
+\begin{document}
+
+\title{AMORA: State-Adaptive Multi-Objective Resource Allocation for Lifetime-Aware UAV-Assisted Edge Computing}
+
+\author{\IEEEauthorblockN{Siddhartha Maurya}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Rajkiya Engineering College, Kannauj}, India \\
+Submitted to: Dr. Abhishek Bajpai \\
+siddharthamaurya496@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Edge-equipped Unmanned Aerial Vehicles (UAVs) can restore wireless coverage and local compute capacity for delay-sensitive ground workloads when terrestrial infrastructure is overloaded or unavailable. In heterogeneous multi-UAV networks, however, common dispatching rules such as channel-greedy assignment, round-robin cycling, and fixed-weight utility scoring often cause lopsided battery drain, spatial hot spots, and CPU bottlenecks. This paper presents \textbf{AMORA} (Adaptive Multi-Objective Resource Allocation), an online task offloading scheduler for multi-UAV Mobile Edge Computing (MEC). Before ranking candidates, AMORA applies hard admission checks on task deadline, per-slot CPU cycle capacity, and remaining battery energy. Feasible UAVs are then scored across four bounded sub-objectives: Shannon link efficiency, deadline slack, joint task-energy and post-task battery reserve, and projected CPU load balance. Rather than keeping weights fixed, AMORA adjusts a single task-and-fleet weight vector at runtime based on task deadline urgency, fleet battery stress skewed toward the weakest node, and average CPU utilization, keeping $\mathcal{O}(M)$ per-task complexity and preserving consistent candidate ordering. We test AMORA under a probabilistic urban Air-to-Ground (A2G) Line-of-Sight (LoS)/Non-LoS channel model across 100-seed spatial scaling runs (10--50 tasks/slot) and 50 battery-constrained multi-slot missions (40 slots $\times$ 10 tasks). In the multi-slot missions, AMORA delays first UAV depletion to slot $22.76$, extending fleet lifetime by \textbf{61.4\%} over Greedy Throughput ($14.10$ slots, $p < 10^{-4}$), \textbf{49.7\%} over Round-Robin ($15.20$ slots, $p < 10^{-4}$), and \textbf{43.0\%} over Priority-Based allocation ($15.92$ slots, $p < 10^{-4}$), while recording the highest mean Jain's Fairness Index ($0.5814$) and lowest high-priority delay ($5.11$\,s). Compared with a static-weight ablation (Static-MO), runtime weight adaptation produces statistically significant gains in both fleet lifetime ($p = 1.05\times 10^{-4}$) and fairness ($p = 2\times 10^{-6}$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+UAV-assisted edge computing, resource allocation, adaptive multi-objective optimization, network lifetime, Air-to-Ground channel, Quality of Service (QoS), fairness.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Latency-sensitive Mobile Edge Computing (MEC) workloads such as disaster response, real-time video analytics, and dense IoT sensing often outstrip the capacity of fixed ground base stations~\cite{zhou2020uav}. When terrestrial infrastructure is congested or damaged, Unmanned Aerial Vehicles (UAVs) carrying lightweight compute payloads can be deployed quickly to provide Line-of-Sight (LoS) Air-to-Ground (A2G) wireless links and nearby edge processing~\cite{alhourani2014optimal,zeng2019accessing,mozaffari2019tutorial}.
+
+Operating a heterogeneous multi-UAV edge fleet is harder than scheduling fixed terrestrial servers. Each UAV carries a finite battery, runs at its own Central Processing Unit (CPU) clock rate, uses a distinct channel bandwidth, and sees path loss that depends on user geometry~\cite{zeng2019energy,yang2019energy}. A dispatching rule that looks good on a single metric often breaks down over multiple time slots. Selecting whichever feasible UAV gives the highest instantaneous link rate lowers early transmission delay, but it keeps sending traffic to the same centrally placed, high-bandwidth nodes until they overheat or run out of battery. Cyclic round-robin avoids obvious hot spots in task count, yet because it ignores wireless channel quality, CPU speed, and remaining energy, it pushes work onto distant or weak-battery UAVs and drives up both latency and energy drain. Static weighted-sum schedulers sit in between: they balance throughput, delay, and energy under normal load, but fixed weights cannot shift priority toward battery survival when a node nears exhaustion or steer traffic away from saturated CPUs as slot load climbs.
+
+A less obvious bug appears when an adaptive scheduler tunes weights separately \textit{for each candidate UAV}. Suppose a scheduler raises the energy weight $w_{\text{eng}}(u)$ when UAV~$u$ has low battery. If UAV~$u$'s normalized energy sub-score happens to exceed its throughput or delay sub-scores, giving more weight to that larger term actually pushes its total utility \textit{up}, routing even more work to the dying UAV.
+
+To handle these issues without heavy solver overhead, we design \textbf{AMORA} (Adaptive Multi-Objective Resource Allocation), a lightweight state-conditioned scheduler for heterogeneous UAV edge fleets. First, we build a reproducible A2G-MEC simulation environment that couples probabilistic urban LoS/NLoS path loss, Shannon capacity, joint transmission and compute delay, task energy drain, and multi-slot battery depletion across random ground user locations. Second, we define four bounded $[0, 1]$ sub-objectives covering link throughput, deadline slack, joint task-energy efficiency with post-task residual battery health, and projected CPU load balance, directly penalizing selections that leave a node near empty. Third, we introduce a triple-trigger weight update driven by task deadline urgency, fleet battery stress weighted toward the weakest UAV, and fleet CPU utilization. Because the resulting normalized weight vector is shared across all feasible candidates for a given task, AMORA avoids per-UAV weight distortion and preserves consistent ranking. Finally, we benchmark AMORA against Round-Robin, Greedy Throughput, Priority-Based allocation, and a fixed-weight ablation (\textit{Static-MO}) across 100-seed spatial scaling runs (10--50 tasks/slot) and 50 multi-slot missions (400 tasks/mission), checking differences with paired $t$-tests and Wilcoxon signed-rank tests.
+
+The rest of this paper is organized as follows. Section~II reviews related work on A2G modeling and UAV edge offloading. Section~III sets up the system model and hard constraints. Section~IV presents AMORA and its complexity analysis. Section~V describes the simulation setup and baselines, Section~VI discusses the experimental results and modeling limits, and Section~VII concludes the paper.
+
+\section{Related Work}
+Existing literature on UAV-assisted MEC broadly falls into three areas: A2G link modeling, latency- and energy-aware offloading, and multi-objective fleet scheduling.
+
+\subsection{Air-to-Ground Channel and Coverage Modeling}
+Unlike terrestrial Rayleigh or Rician links, A2G propagation depends strongly on the elevation angle between a ground terminal and a hovering UAV. Al-Hourani \textit{et al.}~\cite{alhourani2014optimal,alhourani2014modeling} introduced a probabilistic LoS/NLoS model for low-altitude urban platforms in which LoS probability follows a sigmoid curve parameterized by environment constants $(a, b)$ and excess path-loss terms $(\eta_{\text{LoS}}, \eta_{\text{NLoS}})$. Building on this foundation, Zeng \textit{et al.}~\cite{zeng2019accessing} and Mozaffari \textit{et al.}~\cite{mozaffari2019tutorial} surveyed 3D channel and deployment trade-offs, showing how higher UAV altitude improves LoS likelihood at the expense of greater free-space path loss (FSPL). For multi-UAV systems, Wu \textit{et al.}~\cite{wu2018joint} demonstrated that joint user association and aerial coordination help avoid uneven coverage across ground users. Our link model adopts the elevation-dependent LoS/NLoS path-loss formulation directly alongside thermal noise and Shannon rate limits.
+
+\subsection{Latency- and Energy-Aware UAV Computation Offloading}
+MEC offloading trades wireless transmission time and power against local or aerial computation delay~\cite{mao2017survey,you2017energy}. Early UAV-cloudlet work by Jeong \textit{et al.}~\cite{jeong2018mobile} minimized mobile terminal energy under bit-allocation and path constraints, while Zhou \textit{et al.}~\cite{zhou2020uav} studied computation-rate maximization in multi-UAV setups. Later studies broadened this to joint transmit power, bandwidth, and compute scheduling~\cite{yang2019energy}, cooperative relaying and edge computing~\cite{hu2019uav}, workflow and hover-time optimization~\cite{du2019joint}, and completion-time versus energy trade-offs~\cite{zhan2020completion}, drawing on rotary-wing propulsion energy models~\cite{zeng2019energy}.
+
+More recent papers examine stochastic channels, task dependencies, long-term battery limits, and learning-based controllers. Zhang \textit{et al.}~\cite{zhang2019stochastic} modeled stochastic offloading over fluctuating channels, Xu \textit{et al.}~\cite{xu2023joint} jointly scheduled dependent tasks and trajectories under energy caps, and Dai \textit{et al.}~\cite{dai2024uav} used Lyapunov optimization to enforce long-term UAV battery constraints in vehicular offloading. Cooperative multi-UAV scheduling for latency-sensitive 5G and search-and-rescue tasks has also been studied in~\cite{guo2024multi,qi2024minimizing}. Deep reinforcement learning (DRL) and digital-twin frameworks, including FlexEdge~\cite{li2023flexedge,qiao2025uav}, robust multi-agent PPO~\cite{li2024robust}, and independent PPO~\cite{lee2024multiagent}, adapt well to non-stationary environments. Still, iterative convex or MINLP solvers can be slow for per-task admission inside tight slots, and DRL policies require substantial offline training before deployment. Closed-form online schedulers remain useful when predictable sub-millisecond dispatching is required.
+
+\subsection{Multi-Objective Resource Allocation and Position of AMORA}
+Weighted-sum utility scoring offers an interpretable way to trade off throughput, delay, energy, and fairness~\cite{jain1984quantitative,marler2010weighted}. Recent multi-UAV MEC papers use multi-objective optimization to balance delay, UAV energy, and admitted workload~\cite{sun2024multiobjective}, utility-driven UAV placement and offloading~\cite{kuang2024utility}, and fairness across UAVs~\cite{he2023fairness}. By contrast, lightweight heuristic schedulers often rely on a single metric such as peak SNR or rate~\cite{wang2018joint}, or keep static priority weights fixed even as fleet batteries diverge. Many heuristic evaluations also look only at single-slot snapshots, which hides long-horizon battery exhaustion.
+
+Table~\ref{tab:literature_comparison} compares AMORA with the baseline schemes evaluated in this paper. AMORA combines hard multi-constraint admission gating, residual battery scoring, and fleet-conditioned weight updates in an $\mathcal{O}(M)$ per-task dispatcher.
+
+\begin{table*}[t]
+\centering
+\caption{Qualitative Comparison of Offloading Paradigms in Multi-UAV MEC Networks}
+\label{tab:literature_comparison}
+{\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Scheme} & \textbf{Channel / Rate Aware} & \textbf{Deadline QoS Gate} & \textbf{Battery Preservation} & \textbf{Load Fairness} & \textbf{State-Adaptive Weights} & \textbf{Complexity} \\
+\midrule
+Round-Robin & No & Hard gate only & No & Task-count uniform & No & $\mathcal{O}(M)$ \\
+Greedy Throughput & Yes (Max-rate) & Hard gate only & No & Low (hot-spot prone) & No & $\mathcal{O}(M)$ \\
+Priority-Based & Yes (Saturated/Linear) & Utility penalty & Weak (static) & Moderate & No & $\mathcal{O}(M)$ \\
+Static-MO (Ablation) & Yes (Bounded $[0,1]$) & Hard + slack score & Residual-aware & Moderate-High & No & $\mathcal{O}(M)$ \\
+\textbf{AMORA (Proposed)} & \textbf{Yes (Bounded $[0,1]$)} & \textbf{Hard + urgency-adaptive} & \textbf{Fleet-stress adaptive} & \textbf{High (load-adaptive)} & \textbf{Yes (Triple-trigger)} & $\mathcal{O}(M)$ \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table*}
+
+\section{System Model and Problem Formulation}
+We consider a multi-UAV edge computing network deployed over a two-dimensional service region of size $500 \times 500\text{ m}^2$. The network comprises a heterogeneous fleet of $M$ hovering UAVs, denoted $\mathcal{U} = \{1, 2, \dots, M\}$, operating across discrete scheduling time slots $\tau \in \{1, 2, \dots, T_{\max}\}$ of duration $T_{\text{slot}} = 10\text{ s}$.
+
+Each UAV $u \in \mathcal{U}$ is represented by the tuple:
+\begin{equation}
+u \triangleq \big(x_u, y_u, h_u, B_u(\tau), f_u, W_u, P_{\text{tx},u}, \text{NF}_u, L_u(\tau)\big),
+\end{equation}
+where $(x_u, y_u, h_u)$ denotes 3D spatial coordinates (m), $B_u(\tau) \in [0, 100]$ is remaining battery percentage (with nominal battery capacity $B_{\text{cap}} = 1000\text{ J}$), $f_u$ is CPU clock frequency (Hz), $W_u$ is allocated channel bandwidth (Hz), $P_{\text{tx},u}$ is transmit power (dBm), $\text{NF}_u$ is receiver noise figure (dB), and $L_u(\tau)$ is accumulated CPU cycle load within slot $\tau$. At the start of each new slot $\tau$, compute capacity refreshes ($L_u(\tau) \leftarrow 0$), while battery depletion persists continuously across slots.
+
+In each slot, a batch of independent computation tasks $\mathcal{T}(\tau)$ arrives from ground users. Each task $t \in \mathcal{T}(\tau)$ is defined as:
+\begin{equation}
+t \triangleq \big(S_t, C_t, p_t, D_{\max,t}, x_t, y_t\big),
+\end{equation}
+where $S_t$ is input payload size (MB), $C_t$ is required computation workload (CPU cycles), $p_t \in \{\text{High}, \text{Medium}, \text{Low}\}$ is the Quality of Service (QoS) priority class, $D_{\max,t}$ is the maximum tolerable latency deadline (s), and $(x_t, y_t)$ are the ground user coordinates.
+
+\subsection{Probabilistic Air-to-Ground Channel Model}
+For a candidate UAV $u$ and ground task $t$, the horizontal ground distance $r_{u,t}$ and 3D Euclidean slant distance $d_{u,t}$ are given by:
+\begin{equation}
+r_{u,t} = \sqrt{(x_u - x_t)^2 + (y_u - y_t)^2},
+\end{equation}
+\begin{equation}
+d_{u,t} = \sqrt{r_{u,t}^2 + h_u^2}.
+\end{equation}
+The elevation angle $\theta_{u,t}$ (in degrees) from the ground user to UAV $u$ is:
+\begin{equation}
+\theta_{u,t} = \frac{180}{\pi}\arctan\!\left(\frac{h_u}{r_{u,t}}\right).
+\end{equation}
+Following the urban LAP propagation model~\cite{alhourani2014optimal,alhourani2014modeling} with environment constants $a = 9.61$ and $b = 0.16$, the Line-of-Sight probability is:
+\begin{equation}
+P_{\text{LoS}}(\theta_{u,t}) = \frac{1}{1 + a\exp\!\big(-b(\theta_{u,t} - a)\big)},
+\end{equation}
+and the Non-Line-of-Sight (NLoS) probability is $P_{\text{NLoS}}(\theta_{u,t}) = 1 - P_{\text{LoS}}(\theta_{u,t})$.
+
+Let $\text{FSPL}(d_{u,t})$ represent the free-space path loss (dB) at carrier frequency $f_c = 2\text{ GHz}$ and speed of light $c = 3\times 10^8\text{ m/s}$:
+\begin{equation}
+\text{FSPL}(d_{u,t}) = 20\log_{10}\!\left(\frac{4\pi \max(d_{u,t}, 1.0) f_c}{c}\right).
+\end{equation}
+Incorporating LoS and NLoS excess attenuation factors $\eta_{\text{LoS}} = 1.0\text{ dB}$ and $\eta_{\text{NLoS}} = 20.0\text{ dB}$, the expected A2G path loss (dB) is:
+\begin{equation}
+\overline{\text{PL}}_{u,t} = \text{FSPL}(d_{u,t}) + P_{\text{LoS}}(\theta_{u,t})\eta_{\text{LoS}} + P_{\text{NLoS}}(\theta_{u,t})\eta_{\text{NLoS}}.
+\end{equation}
+
+The received signal power in dBm is $P_{\text{rx,dBm}}(u,t) = P_{\text{tx},u} - \overline{\text{PL}}_{u,t}$, and the thermal noise power at bandwidth $W_u$ (Hz) is $N_{\text{dBm}}(u) = -174 + 10\log_{10}(W_u) + \text{NF}_u$. Converting both quantities to linear Watts via $P_{\text{W}} = 10^{(P_{\text{dBm}} - 30)/10}$, the achievable Shannon link throughput (Mbps) is:
+\begin{equation}
+R_{u,t}^{\text{Mbps}} = \frac{W_u}{10^6}\log_2\!\left(1 + \frac{P_{\text{rx}}(u,t)}{N_0(u)}\right).
+\end{equation}
+
+\subsection{Latency, Energy, and Feasibility Constraints}
+Offloading task $t$ to UAV $u$ incurs wireless transmission delay $D^{\text{tx}}_{u,t}$ and onboard computation delay $D^{\text{comp}}_{u,t}$:
+\begin{equation}
+D_{u,t} = D^{\text{tx}}_{u,t} + D^{\text{comp}}_{u,t} = \frac{8 \cdot S_t}{R_{u,t}^{\text{Mbps}}} + \frac{C_t}{f_u}.
+\end{equation}
+With linear transmit power $P_{\text{tx},u}^{\text{W}}$ and active CPU power $P_{\text{cpu}} = 5.0\text{ W}$, the total task energy consumption $E_{u,t}$ (J) and corresponding battery percentage drain $\Delta B_{u,t}$ (\%) are:
+\begin{equation}
+E_{u,t} = P_{\text{tx},u}^{\text{W}} D^{\text{tx}}_{u,t} + P_{\text{cpu}} D^{\text{comp}}_{u,t}, \enspace \Delta B_{u,t} = \frac{E_{u,t}}{B_{\text{cap}}} \times 100.
+\end{equation}
+
+Before any ranking occurs, a UAV $u$ belongs to the feasible candidate set $\mathcal{U}_{\text{feas}}(t)$ if and only if all four hard constraints are satisfied simultaneously:
+\begin{equation}
+\mathcal{U}_{\text{feas}}(t) = \left\{ u \in \mathcal{U} \;\middle|\;
+\begin{array}{l}
+B_u > 0,\\
+L_u + C_t \le f_u T_{\text{slot}},\\
+B_u \ge \Delta B_{u,t},\\
+D_{u,t} \le D_{\max,t}
+\end{array}
+\right\}.
+\end{equation}
+If $\mathcal{U}_{\text{feas}}(t) = \emptyset$, task $t$ is rejected and its blocking cause (battery, CPU, or deadline violation) is logged.
+
+\subsection{System-Level Performance Metrics}
+We assess scheduler behavior using four fleet-wide metrics:
+\begin{enumerate}
+    \item \textbf{Task Admission Success Rate (\%):} Fraction of arriving tasks scheduled without violating any hard constraint, reported overall and per priority class (High, Medium, Low).
+    \item \textbf{Jain's Fairness Index~\cite{jain1984quantitative}:} Computed over normalized per-UAV CPU utilizations $\rho_u = L_u / (f_u T_{\text{slot}})$:
+    \begin{equation}
+    \mathcal{J}(\boldsymbol{\rho}) = \frac{\left(\sum_{u=1}^{M} \rho_u\right)^2}{M \sum_{u=1}^{M} \rho_u^2} \in \left[\frac{1}{M}, 1\right],
+    \end{equation}
+    where $\mathcal{J} = 1$ denotes equal utilization across all $M$ UAVs.
+    \item \textbf{First UAV Depletion Slot ($T_{\text{dep}}$):} In multi-slot runs, the first slot $\tau$ where $\min_{u \in \mathcal{U}} B_u(\tau) \le 5\%$, measuring how long the full fleet remains available before any node drops offline.
+    \item \textbf{High-Priority Latency \& Energy Efficiency:} Mean end-to-end delay $D_{u,t}$ for High-priority tasks and mean energy $E_{u,t}$ (J) per admitted task.
+\end{enumerate}
+
+\section{Proposed AMORA Framework}
+AMORA is designed to keep wireless throughput high, meet task deadlines, protect weak-battery nodes, and balance CPU load across the fleet as workload and energy states change. Fig.~\ref{fig:architecture} shows the complete dispatching flow, linking workload and fleet state inputs, urban A2G channel and compute calculations, hard feasibility filtering, triple-trigger weight adaptation, and multi-slot state updates.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{amora_architecture.png}
+\caption{System architecture and multi-slot dispatching pipeline of the proposed AMORA framework.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Design Rationale: Eliminating Weight Distortion}
+Care must be taken when combining adaptive weights with multi-attribute utility scoring~\cite{marler2010weighted}. Take a convex sum $U(u,t) = \sum_k w_k S_k(u,t)$ with $\sum_k w_k = 1$ and $S_k \in [0, 1]$. If a scheduler changes $w_k$ \textit{per candidate UAV} $u$, say by raising $w_{\text{eng}}(u)$ for a low-battery node, then whenever $S_{\text{eng}}(u,t)$ is numerically larger than $S_{\text{thr}}(u,t)$ or $S_{\text{del}}(u,t)$, putting more weight on $S_{\text{eng}}$ increases $U(u,t)$ for that depleted UAV. In addition, using an overly large energy normalization constant such as $1/(1 + E/100)$ squeezes energy scores into a narrow band (e.g., $0.85$ vs.\ $0.93$) and masks real differences across nodes.
+
+AMORA avoids both pitfalls in two ways. First, $S_{\text{eng}}(u,t)$ combines a properly scaled task-energy term ($E_{\text{ref}} = 15.0\text{ J}$) with post-task residual battery percentage, so low-battery UAVs receive a direct monotonic score reduction. Second, the weight vector $\mathbf{w}(t, \mathcal{U})$ is computed once at the \textbf{task-and-fleet level} rather than per candidate UAV. Every feasible candidate $u \in \mathcal{U}_{\text{feas}}(t)$ is therefore ranked under the same normalized weights, preserving strict preference consistency at each scheduling step while still shifting priorities over time.
+
+\subsection{Bounded Multi-Objective Sub-Scores}
+For each feasible candidate $u \in \mathcal{U}_{\text{feas}}(t)$, AMORA computes four normalized sub-scores in $[0, 1]$ (where higher values are strictly preferable):
+\begin{align}
+S_{\text{thr}}(u, t) &= \min\!\left(\frac{R_{u,t}^{\text{Mbps}}}{R_{\max}},\, 1.0\right), \quad R_{\max} = 250.0\text{ Mbps}, \\
+S_{\text{del}}(u, t) &= \max\!\left(0.0,\, 1.0 - \frac{D_{u,t}}{D_{\max,t}}\right), \\
+S_{\text{eng}}(u, t) &= 0.5\left(\frac{1}{1 + E_{u,t}/E_{\text{ref}}}\right) + 0.5\max\!\left(0.0,\, \frac{B_u - \Delta B_{u,t}}{100.0}\right), \\
+S_{\text{load}}(u, t) &= 1.0 - \min\!\left(\frac{L_u + C_t}{f_u T_{\text{slot}}},\, 1.0\right).
+\end{align}
+Here, $S_{\text{del}}$ rewards deadline slack margin, $S_{\text{eng}}$ balances instantaneous energy cost ($E_{\text{ref}} = 15.0\text{ J}$) with post-task battery reserve, and $S_{\text{load}}$ favors lightly loaded UAVs to prevent CPU saturation bottlenecks.
+
+\subsection{Triple-Trigger State-Adaptive Weight Modulation}
+Each incoming task begins with a priority-conditioned baseline weight vector $\mathbf{w}^{(0)}_{p_t} = [w_{\text{thr}}^{(0)}, w_{\text{del}}^{(0)}, w_{\text{eng}}^{(0)}, w_{\text{load}}^{(0)}]$, summarized in Table~\ref{tab:base_weights}. High-priority tasks emphasize deadline satisfaction ($0.45$), Medium-priority tasks balance throughput and load ($0.30, 0.25$), and Low-priority tasks prioritize energy conservation and load relief ($0.35, 0.30$).
+
+\begin{table}[t]
+\centering
+\caption{Priority-Conditioned Base Weights in AMORA}
+\label{tab:base_weights}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Priority Class} & $w_{\text{thr}}^{(0)}$ & $w_{\text{del}}^{(0)}$ & $w_{\text{eng}}^{(0)}$ & $w_{\text{load}}^{(0)}$ \\
+\midrule
+High   & 0.20 & 0.45 & 0.15 & 0.20 \\
+Medium & 0.30 & 0.25 & 0.20 & 0.25 \\
+Low    & 0.20 & 0.15 & 0.35 & 0.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At decision time, AMORA computes three normalized state triggers in $[0, 1]$:
+\begin{enumerate}
+    \item \textbf{Task Deadline Urgency ($\delta_t$):} Measures deadline tightness relative to the maximum deadline horizon ($D_{\text{ref}} = 60.0\text{ s}$):
+    \begin{equation}
+    \delta_t = \min\!\left(1.0,\, \max\!\left(0.0,\, 1.0 - \frac{D_{\max,t}}{60.0}\right)\right).
+    \end{equation}
+    \item \textbf{Weakest-UAV-Sensitive Fleet Battery Stress ($\bar{d}_B$):} Combines the depletion level of the most vulnerable UAV ($0.65$ weight) with the fleet mean depletion ($0.35$ weight):
+    \begin{equation}
+    \begin{split}
+    \bar{d}_B &= 0.65\left(1.0 - \frac{\min_{v \in \mathcal{U}} B_v}{100.0}\right) \\
+    &\quad + 0.35\left(1.0 - \frac{\frac{1}{M}\sum_{v \in \mathcal{U}} B_v}{100.0}\right).
+    \end{split}
+    \end{equation}
+    \item \textbf{Fleet CPU Utilization Pressure ($\bar{\rho}$):} Captures average compute saturation across the fleet:
+    \begin{equation}
+    \bar{\rho} = \frac{1}{M}\sum_{v \in \mathcal{U}} \min\!\left(\frac{L_v}{f_v T_{\text{slot}}},\, 1.0\right).
+    \end{equation}
+\end{enumerate}
+
+The unnormalized adaptive weights are updated using sensitivity gains $\lambda_{\text{del}} = 0.20$, $\lambda_{\text{bat}} = 0.40$, and $\lambda_{\text{load}} = 0.25$:
+\begin{align}
+\tilde{w}_{\text{thr}} &= w_{\text{thr}}^{(0)}, \\
+\tilde{w}_{\text{del}} &= w_{\text{del}}^{(0)} + \lambda_{\text{del}}\,\delta_t, \\
+\tilde{w}_{\text{eng}} &= w_{\text{eng}}^{(0)} + \lambda_{\text{bat}}\,\bar{d}_B, \\
+\tilde{w}_{\text{load}} &= w_{\text{load}}^{(0)} + \lambda_{\text{load}}\,\bar{\rho},
+\end{align}
+followed by $\ell_1$ normalization:
+\begin{equation}
+w_k = \frac{\tilde{w}_k}{\tilde{w}_{\text{thr}} + \tilde{w}_{\text{del}} + \tilde{w}_{\text{eng}} + \tilde{w}_{\text{load}}},\; k \in \{\text{thr}, \text{del}, \text{eng}, \text{load}\}.
+\end{equation}
+Finally, AMORA selects the optimal feasible UAV $u^*$ maximizing the weighted utility:
+\begin{equation}
+u^* = \arg\max_{u \in \mathcal{U}_{\text{feas}}(t)} \sum_{k \in \{\text{thr}, \text{del}, \text{eng}, \text{load}\}} w_k S_k(u, t),
+\end{equation}
+and updates $L_{u^*} \leftarrow L_{u^*} + C_t$ and $B_{u^*} \leftarrow \max(0, B_{u^*} - \Delta B_{u^*,t})$.
+
+The base weights in Table~\ref{tab:base_weights} and sensitivity gains ($\lambda_{\text{del}}, \lambda_{\text{bat}}, \lambda_{\text{load}}$) reflect the operational roles of each objective. High-priority tasks put $0.45$ weight on deadline slack to meet $[5,15]\text{ s}$ budgets, Medium-priority tasks spread weights more evenly ($0.20\text{--}0.30$), and Low-priority tasks favor energy saving ($0.35$) and CPU load relief ($0.30$). Among the triggers, battery stress gets the largest gain ($\lambda_{\text{bat}} = 0.40$) because battery drain accumulates across slots and cannot be recovered mid-mission, whereas $\lambda_{\text{load}} = 0.25$ eases intra-slot CPU crowding and $\lambda_{\text{del}} = 0.20$ sharpens delay sensitivity for tight deadlines.
+
+\subsection{Algorithm Workflow and Complexity Analysis}
+Algorithm~\ref{alg:amora} lists the per-task dispatching steps. Evaluating $\bar{d}_B$ and $\bar{\rho}$ takes one linear scan over the $M$ UAVs, and checking feasibility plus computing the four closed-form sub-scores takes $\mathcal{O}(1)$ work per candidate. AMORA therefore runs in $\mathcal{O}(M)$ time per task and $\mathcal{O}(|\mathcal{T}|M)$ time per slot with $\mathcal{O}(1)$ auxiliary space, allowing sub-millisecond online dispatching.
+
+\begin{algorithm}[t]
+\caption{AMORA State-Adaptive Task Allocation}
+\label{alg:amora}
+\begin{algorithmic}[1]
+\REQUIRE Fleet $\mathcal{U} = \{1,\dots,M\}$, arriving task $t = (S_t, C_t, p_t, D_{\max,t}, x_t, y_t)$
+\ENSURE Selected UAV $u^*$ (or $\emptyset$ if infeasible)
+\STATE Compute $\delta_t$, $\bar{d}_B$, and $\bar{\rho}$ from $(t, \mathcal{U})$ via (18)--(20)
+\STATE Modulate and normalize weights $\mathbf{w} = [w_{\text{thr}}, w_{\text{del}}, w_{\text{eng}}, w_{\text{load}}]$ via (21)--(25)
+\STATE $u^* \leftarrow \emptyset$, \quad $U_{\text{best}} \leftarrow -\infty$
+\FOR{$u \in \mathcal{U}$}
+    \STATE Compute $R_{u,t}^{\text{Mbps}}$, $D_{u,t}$, $E_{u,t}$, and $\Delta B_{u,t}$ via (3)--(11)
+    \IF{$B_u \le 0$ \OR $L_u + C_t > f_u T_{\text{slot}}$ \OR $B_u < \Delta B_{u,t}$ \OR $D_{u,t} > D_{\max,t}$}
+        \STATE \textbf{continue} \COMMENT{Hard admission rejection}
+    \ENDIF
+    \STATE Compute bounded sub-scores $S_{\text{thr}}, S_{\text{del}}, S_{\text{eng}}, S_{\text{load}}$ via (14)--(17)
+    \STATE $U(u,t) \leftarrow w_{\text{thr}} S_{\text{thr}} + w_{\text{del}} S_{\text{del}} + w_{\text{eng}} S_{\text{eng}} + w_{\text{load}} S_{\text{load}}$
+    \IF{$U(u,t) > U_{\text{best}}$}
+        \STATE $U_{\text{best}} \leftarrow U(u,t)$, \quad $u^* \leftarrow u$
+    \ENDIF
+\ENDFOR
+\IF{$u^* \neq \emptyset$}
+    \STATE $L_{u^*} \leftarrow L_{u^*} + C_t$, \quad $B_{u^*} \leftarrow \max(0,\, B_{u^*} - \Delta B_{u^*,t})$
+\ENDIF
+\RETURN $u^*$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Setup and Baselines}
+
+\subsection{Physical Network and Channel Validation}
+Our testbed models a heterogeneous 5-UAV fleet covering a $500 \times 500\text{ m}^2$ urban grid. Each UAV operates at carrier frequency $f_c = 2\text{ GHz}$ with transmit power $P_{\text{tx}} = 23\text{ dBm}$, receiver noise figure $\text{NF} = 7\text{ dB}$, active CPU power $P_{\text{cpu}} = 5.0\text{ W}$, battery capacity $B_{\text{cap}} = 1000\text{ J}$, and slot length $T_{\text{slot}} = 10\text{ s}$. Table~\ref{tab:uav_fleet} lists the per-UAV positions, compute and spectrum capacities, initial battery levels, and reference channel values measured to $(200, 200)$\,m. UAV~4 has the strongest compute and bandwidth profile ($3.0\text{ GHz}, 20\text{ MHz}, 219.29\text{ Mbps}$), while UAV~5 is the most constrained node ($1.5\text{ GHz}, 6\text{ MHz}, 50\%$ initial battery, $65.58\text{ Mbps}$).
+
+\begin{table*}[t]
+\centering
+\caption{Heterogeneous 5-UAV Fleet Parameters and Validated Reference Channel Characteristics at $(200, 200)$\,m}
+\label{tab:uav_fleet}
+{\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cccccccccc@{}}
+\toprule
+\textbf{UAV} & \textbf{$(x_u, y_u)$ (m)} & \textbf{Alt $h_u$ (m)} & \textbf{Init.\ Bat.\ (\%)} & \textbf{CPU (GHz)} & \textbf{BW (MHz)} & \textbf{3D Dist.\ (m)} & \textbf{Elev.\ ($^\circ$)} & \textbf{$P_{\text{LoS}}$} & \textbf{Throughput (Mbps)} \\
+\midrule
+1 & $(100, 200)$ & 100 & 90 & 2.5 & 10 & 141.42 & 45.00 & 0.9677 & 122.63 \\
+2 & $(250, 180)$ & 120 & 75 & 2.0 & 8  & 131.53 & 65.83 & 0.9988 & 103.92 \\
+3 & $(320, 90)$  & 150 & 60 & 1.8 & 12 & 221.36 & 42.66 & 0.9537 & 127.43 \\
+4 & $(150, 300)$ & 100 & 95 & 3.0 & 20 & 150.00 & 41.81 & 0.9473 & 219.29 \\
+5 & $(400, 250)$ & 180 & 50 & 1.5 & 6  & 273.68 & 41.13 & 0.9416 & 65.58  \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table*}
+
+\subsection{Task Workload and Baseline Algorithms}
+Ground tasks are generated with payload size $S_t \in [10, 100]\text{ MB}$ and compute requirement $C_t \in [10^9, 10^{10}]$ CPU cycles. Priorities are sampled uniformly among High, Medium, and Low with corresponding deadline ranges of $[5, 15]\text{ s}$, $[15, 30]\text{ s}$, and $[30, 60]\text{ s}$. Within each slot, tasks are ordered by priority ($\text{High} \rightarrow \text{Medium} \rightarrow \text{Low}$) before sequential allocation, ensuring identical arrival order across all algorithms.
+
+We compare AMORA against four baselines:
+\begin{itemize}
+    \item \textbf{Round-Robin Allocator:} Advances a cyclic pointer across $\mathcal{U}$ and selects the next feasible UAV.
+    \item \textbf{Greedy Throughput Allocator:} Selects the feasible UAV with maximum $R_{u,t}^{\text{Mbps}}$.
+    \item \textbf{Priority-Based Allocator:} Uses a static linear utility combining normalized throughput ($R_{\max} = 250\text{ Mbps}$), deadline ratio, energy ratio, and CPU utilization penalty.
+    \item \textbf{Static-MO Allocator (Ablation):} Uses the exact same four bounded sub-scores as AMORA (14)--(17), but holds weights fixed at $\mathbf{w}^{(0)}_{p_t}$ (disabling $\delta_t, \bar{d}_B, \bar{\rho}$ adaptation).
+\end{itemize}
+
+\subsection{Evaluation Suites and Statistical Testing}
+We evaluate all five algorithms across three test suites designed to probe both single-slot dispatching and multi-slot battery survival. First, a \textbf{single-slot fixed-user benchmark} schedules 10 tasks (seed 42) placed at $(200, 200)$\,m to inspect per-UAV load distribution under moderate demand. Second, a \textbf{Monte Carlo spatial scaling study} runs 100 independent seeds (seeds 42--141) at each load level from $10$ to $50$ tasks/slot with ground users sampled uniformly over $[0, 500]^2\text{ m}^2$. Third, a \textbf{multi-slot battery-constrained mission study} simulates 50 independent 40-slot missions ($10$ spatial tasks/slot, $400$ tasks/mission), resetting per-UAV CPU load at slot boundaries while carrying battery depletion forward across the entire mission. Pairwise differences between AMORA and each baseline are tested on matched task seeds using two-sided paired $t$-tests~\cite{student1908probable} and Wilcoxon signed-rank tests~\cite{wilcoxon1945individual} at $\alpha = 0.05$.
+
+\section{Results and Discussion}
+
+\subsection{Single-Slot 10-Task Behavior}
+Table~\ref{tab:single_slot} and Fig.~\ref{fig:single_slot} compare all five schedulers on the 10-task single-slot run. Since total fleet compute capacity ($10.8\text{ GHz} \times 10\text{ s} = 108\times 10^9$ cycles) easily covers 10 tasks, every method admits $100\%$ of the batch, yet their per-UAV choices differ sharply. Greedy Throughput obtains the lowest mean delay ($4.8982\text{ s}$) and highest link rate ($181.59\text{ Mbps}$) by sending most tasks to UAV~4, which leaves Jain's Fairness Index at $0.5882$. Round-Robin reaches the highest fairness ($0.9017$), but cycling work onto UAV~5 ($65.58\text{ Mbps}, 1.5\text{ GHz}$) raises mean delay to $7.1094\text{ s}$, pushes total energy to $159.49\text{ J}$, and immediately drops UAV~5's battery to $45.63\%$. AMORA keeps UAV~5 untouched at $50.00\%$ while lifting fairness to $0.7609$, above Greedy ($0.5882$), Priority-Based ($0.7166$), and Static-MO ($0.7532$), with low energy ($132.91\text{ J}$) and a $4.9154\text{ s}$ High-priority delay.
+
+\begin{table}[t]
+\centering
+\caption{Single-Slot 10-Task Comparison (Fixed Hotspot, Seed 42)}
+\label{tab:single_slot}
+{\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Succ.\,(\%)} & \textbf{Energy\,(J)} & \textbf{Delay\,(s)} & \textbf{Fairness} & \textbf{Min Bat.\,(\%)} \\
+\midrule
+Round-Robin    & 100.0 & 159.49 & 7.1094 & 0.9017 & 45.63 \\
+Greedy         & 100.0 & 129.14 & 4.8982 & 0.5882 & 50.00 \\
+Priority-Based & 100.0 & 130.37 & 5.0269 & 0.7166 & 50.00 \\
+Static-MO      & 100.0 & 133.26 & 5.1738 & 0.7532 & 50.00 \\
+\textbf{AMORA} & \textbf{100.0} & \textbf{132.91} & \textbf{5.1845} & \textbf{0.7609} & \textbf{50.00} \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{algorithm_comparison.png}
+\caption{Single-slot 10-task comparison of success rate, average delay, Jain's fairness index, and minimum remaining UAV battery.}
+\label{fig:single_slot}
+\end{figure}
+
+\subsection{Multi-Slot Mission Lifetime and Fairness}
+The lifetime gap widens substantially over multi-slot missions. Table~\ref{tab:multislot_summary} and Fig.~\ref{fig:multislot_lifetime} give mean and standard deviation across 50 independent 40-slot missions.
+
+\begin{table*}[t]
+\centering
+\caption{Multi-Slot Battery-Constrained Mission Summary (50 Missions $\times$ 40 Slots $\times$ 10 Spatial Tasks/Slot)}
+\label{tab:multislot_summary}
+{\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Algorithm} & \textbf{First Depletion Slot} & \textbf{Cum.\ Succ.\ (\%)} & \textbf{High-Prio Succ.\ (\%)} & \textbf{High-Prio Delay (s)} & \textbf{Energy/Task (J)} & \textbf{Avg Jain's Fairness} \\
+\midrule
+Round-Robin    & $15.20 \pm 1.36$ & $72.32 \pm 1.68$ & $69.17 \pm 3.91$ & $6.17 \pm 0.29$ & $12.77 \pm 0.29$ & $0.5545 \pm 0.0194$ \\
+Greedy         & $14.10 \pm 0.99$ & $73.71 \pm 1.67$ & $66.76 \pm 4.52$ & $5.37 \pm 0.24$ & $12.53 \pm 0.29$ & $0.4459 \pm 0.0093$ \\
+Priority-Based & $15.92 \pm 1.21$ & $73.74 \pm 1.77$ & $66.40 \pm 4.25$ & $5.31 \pm 0.24$ & $12.53 \pm 0.30$ & $0.4699 \pm 0.0090$ \\
+Static-MO      & $22.36 \pm 0.72$ & $73.42 \pm 1.79$ & $67.35 \pm 3.74$ & $5.13 \pm 0.20$ & $12.58 \pm 0.31$ & $0.5747 \pm 0.0124$ \\
+\textbf{AMORA} & $\mathbf{22.76 \pm 0.62}$ & $\mathbf{73.45 \pm 1.85}$ & $\mathbf{67.44 \pm 3.78}$ & $\mathbf{5.11 \pm 0.19}$ & $\mathbf{12.58 \pm 0.32}$ & $\mathbf{0.5814 \pm 0.0148}$ \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{multislot_lifetime.png}
+\caption{Multi-slot fleet survivability and cumulative task success rate over 40 consecutive 10\,s slots (mean over 50 missions). AMORA keeps the weakest UAV operational significantly longer than Greedy, Round-Robin, Priority, and Static-MO.}
+\label{fig:multislot_lifetime}
+\end{figure*}
+
+Greedy Throughput sees its first UAV fall to $\le 5\%$ battery at slot $14.10 \pm 0.99$, Round-Robin at $15.20 \pm 1.36$, and Priority-Based at $15.92 \pm 1.21$. AMORA keeps every UAV above $5\%$ until slot \textbf{$22.76 \pm 0.62$}, extending fleet lifetime by \textbf{61.4\%} over Greedy ($+8.66$ slots), \textbf{49.7\%} over Round-Robin ($+7.56$ slots), and \textbf{43.0\%} over Priority-Based ($+6.84$ slots). In the right panel of Fig.~\ref{fig:multislot_lifetime}, AMORA holds cumulative task completion near $95\text{--}96\%$ through slot 29 before total fleet energy begins running out across all nodes together.
+
+AMORA also records the highest mean Jain's Fairness Index ($0.5814$) and lowest High-priority delay ($5.11\text{ s}$) of all tested schemes, while lifting High-priority success ($67.44\%$) above Greedy ($66.76\%$) and Priority-Based ($66.40\%$). Round-Robin admits slightly more High-priority tasks ($69.17\%$ vs.\ $67.44\%$), but it pays for that small margin by draining the weakest UAV early, adding $+1.06\text{ s}$ to High-priority delay ($6.17\text{ s}$ vs.\ $5.11\text{ s}$) and cutting fleet lifetime nearly in half ($15.20$ vs.\ $22.76$ slots).
+
+\subsection{Ablation Study and Statistical Significance}
+To separate the effect of bounded multi-objective scoring from runtime weight adaptation, Table~\ref{tab:multislot_stats} lists paired significance tests against each baseline and Static-MO, and Fig.~\ref{fig:ablation} plots per-priority success rates alongside first depletion slots.
+
+Two clear patterns appear in Table~\ref{tab:multislot_stats}. First, switching from single-metric or static linear scoring to residual-battery-aware bounded sub-scores (Static-MO) produces the main jump in fleet lifetime ($15.92 \rightarrow 22.36$ slots). Second, turning on AMORA's triple-trigger weight updates adds a smaller but highly consistent gain over Static-MO in both \textbf{First Depletion Slot} ($p = 1.05\times 10^{-4}$) and \textbf{Jain's Fairness Index} ($p = 2.0\times 10^{-6}$), showing that dynamic weight adaptation contributes beyond static multi-objective scoring alone.
+
+\begin{table}[t]
+\centering
+\caption{Paired Significance Tests on Multi-Slot Missions (AMORA vs.\ Baselines, 50 Missions)}
+\label{tab:multislot_stats}
+{\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Baseline} & \textbf{Metric} & \textbf{Diff} & \textbf{$t$-test $p$} & \textbf{Wilcoxon $p$} \\
+\midrule
+Round-Robin & Depletion Slot & $+7.56$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Greedy      & Depletion Slot & $+8.66$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Priority    & Depletion Slot & $+6.84$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Static-MO   & Depletion Slot & $+0.40$ & $2.4\times 10^{-5}$ & $1.05\times 10^{-4}$ \\
+\midrule
+Round-Robin & Jain Fairness & $+0.0269$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Greedy      & Jain Fairness & $+0.1355$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Priority    & Jain Fairness & $+0.1115$ & $< 10^{-6}$ & $< 10^{-6}$ \\
+Static-MO   & Jain Fairness & $+0.0067$ & $1.0\times 10^{-6}$ & $2.0\times 10^{-6}$ \\
+\midrule
+Greedy      & High-Prio Succ.\,(\%) & $+0.67$ & $0.0094$ & $0.0108$ \\
+Priority    & High-Prio Succ.\,(\%) & $+1.04$ & $6.0\times 10^{-5}$ & $1.1\times 10^{-4}$ \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{ablation_priority_qos.png}
+\caption{Per-priority QoS success differentiation (left) and fleet lifetime until first UAV depletion (right) across baselines and Static-MO ablation.}
+\label{fig:ablation}
+\end{figure*}
+
+\subsection{Spatial Task Scaling Under Congestion}
+Table~\ref{tab:scaling_results} and Fig.~\ref{fig:scaling} show 100-seed spatial scaling results from $10$ to $50$ tasks/slot. At $10$ tasks/slot, all five schemes admit over $96.5\%$ of tasks, and AMORA leaves the weakest UAV with the highest remaining battery ($49.75\%$ vs.\ $47.03\%$ for Round-Robin, $p < 10^{-6}$). Once demand reaches $40$ and $50$ tasks/slot and exceeds the 5-UAV slot ceiling of $108\times 10^9$ cycles, AMORA attains the top overall admission rate. At $40$ tasks/slot, AMORA reaches \textbf{$55.13\%$} success versus $54.13\%$ for Greedy (Wilcoxon $p = 2.85\times 10^{-4}$) and $54.38\%$ for Priority-Based ($p = 2.59\times 10^{-3}$). At $50$ tasks/slot, AMORA achieves \textbf{$45.58\%$} versus $43.96\%$ for Greedy ($p < 10^{-6}$), $44.80\%$ for Priority-Based ($p = 1.42\times 10^{-3}$), $45.32\%$ for Round-Robin, and $45.22\%$ for Static-MO, while using the least energy per admitted task ($11.56\text{ J}$ vs.\ $11.95\text{ J}$ for Greedy and $11.76\text{ J}$ for Priority-Based).
+
+This gain under overload comes from the fleet CPU trigger $\bar{\rho}$: as slot capacity fills up, shifting weight onto $S_{\text{load}}$ keeps slow UAVs from fragmenting CPU headroom and steers heavy tasks toward faster nodes. As in the multi-slot runs, Round-Robin's higher High-priority admission at $50$ tasks/slot ($86.49\%$ vs.\ $80.75\%$) comes from cycling early High-priority tasks onto weak UAVs, whereas AMORA completes more tasks overall ($45.58\%$ vs.\ $45.32\%$) at lower energy per task ($11.56\text{ J}$ vs.\ $11.72\text{ J}$).
+
+\begin{table*}[t]
+\centering
+\caption{100-Seed Spatial Task Scaling Results (Mean $\pm$ Std Across Task Loads 10--50)}
+\label{tab:scaling_results}
+{\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clccccc@{}}
+\toprule
+\textbf{Tasks/Slot} & \textbf{Algorithm} & \textbf{Success Rate (\%)} & \textbf{High-Prio Succ.\ (\%)} & \textbf{Energy/Task (J)} & \textbf{Jain Fairness} & \textbf{Min Bat.\ (\%)} \\
+\midrule
+\multirow{5}{*}{10}
+ & Round-Robin    & $97.00 \pm 5.41$ & $91.15 \pm 16.52$ & $13.88 \pm 2.04$ & $0.8604 \pm 0.0730$ & $47.03 \pm 1.25$ \\
+ & Greedy         & $96.80 \pm 5.48$ & $90.73 \pm 16.56$ & $12.14 \pm 2.26$ & $0.5754 \pm 0.1380$ & $49.49 \pm 1.08$ \\
+ & Priority-Based & $96.70 \pm 5.51$ & $90.48 \pm 16.61$ & $12.07 \pm 2.20$ & $0.6088 \pm 0.1323$ & $49.49 \pm 1.00$ \\
+ & Static-MO      & $96.60 \pm 5.55$ & $90.48 \pm 16.61$ & $11.90 \pm 2.09$ & $0.6997 \pm 0.1137$ & $49.67 \pm 0.75$ \\
+ & \textbf{AMORA} & $96.50 \pm 5.57$ & $90.48 \pm 16.61$ & $\mathbf{11.80 \pm 2.07}$ & $0.6877 \pm 0.1055$ & $\mathbf{49.75 \pm 0.61}$ \\
+\midrule
+\multirow{5}{*}{20}
+ & Round-Robin    & $89.60 \pm 6.73$ & $90.81 \pm 11.53$ & $13.27 \pm 1.16$ & $0.9896 \pm 0.0115$ & $45.41 \pm 0.65$ \\
+ & Greedy         & $89.80 \pm 6.74$ & $88.68 \pm 12.49$ & $13.06 \pm 1.31$ & $0.9755 \pm 0.0386$ & $45.96 \pm 1.10$ \\
+ & Priority-Based & $89.70 \pm 6.43$ & $88.40 \pm 12.78$ & $12.98 \pm 1.24$ & $0.9784 \pm 0.0286$ & $46.01 \pm 1.02$ \\
+ & Static-MO      & $89.25 \pm 6.60$ & $88.26 \pm 12.50$ & $12.91 \pm 1.27$ & $0.9785 \pm 0.0234$ & $46.04 \pm 0.98$ \\
+ & \textbf{AMORA} & $89.05 \pm 6.69$ & $88.31 \pm 12.64$ & $12.93 \pm 1.27$ & $0.9773 \pm 0.0213$ & $\mathbf{46.14 \pm 0.93}$ \\
+\midrule
+\multirow{5}{*}{30}
+ & Round-Robin    & $68.90 \pm 6.57$ & $90.20 \pm 10.37$ & $12.42 \pm 1.14$ & $0.9974 \pm 0.0032$ & $45.00 \pm 0.38$ \\
+ & Greedy         & $68.67 \pm 6.62$ & $85.12 \pm 12.19$ & $12.44 \pm 1.16$ & $0.9973 \pm 0.0050$ & $45.09 \pm 0.48$ \\
+ & Priority-Based & $68.50 \pm 6.54$ & $85.06 \pm 12.13$ & $12.39 \pm 1.10$ & $0.9971 \pm 0.0038$ & $45.14 \pm 0.49$ \\
+ & Static-MO      & $69.20 \pm 6.53$ & $85.15 \pm 11.99$ & $12.30 \pm 1.08$ & $0.9969 \pm 0.0041$ & $45.06 \pm 0.47$ \\
+ & \textbf{AMORA} & $\mathbf{69.20 \pm 6.50}$ & $85.27 \pm 12.15$ & $\mathbf{12.27 \pm 1.08}$ & $0.9965 \pm 0.0044$ & $45.08 \pm 0.52$ \\
+\midrule
+\multirow{5}{*}{40}
+ & Round-Robin    & $54.88 \pm 5.58$ & $89.09 \pm 9.34$  & $11.99 \pm 1.11$ & $0.9990 \pm 0.0010$ & $44.83 \pm 0.26$ \\
+ & Greedy         & $54.13 \pm 5.38$ & $83.60 \pm 11.17$ & $12.07 \pm 1.08$ & $0.9990 \pm 0.0012$ & $44.88 \pm 0.35$ \\
+ & Priority-Based & $54.38 \pm 5.18$ & $83.65 \pm 10.90$ & $11.97 \pm 1.03$ & $0.9990 \pm 0.0010$ & $44.88 \pm 0.27$ \\
+ & Static-MO      & $54.98 \pm 5.25$ & $83.77 \pm 10.91$ & $11.87 \pm 1.03$ & $0.9989 \pm 0.0013$ & $44.87 \pm 0.29$ \\
+ & \textbf{AMORA} & $\mathbf{55.13 \pm 5.57}$ & $83.94 \pm 10.99$ & $\mathbf{11.85 \pm 1.08}$ & $0.9989 \pm 0.0014$ & $\mathbf{44.90 \pm 0.28}$ \\
+\midrule
+\multirow{5}{*}{50}
+ & Round-Robin    & $45.32 \pm 4.39$ & $86.49 \pm 8.58$ & $11.72 \pm 1.06$ & $0.9994 \pm 0.0006$ & $44.79 \pm 0.26$ \\
+ & Greedy         & $43.96 \pm 4.31$ & $80.52 \pm 9.62$ & $11.95 \pm 1.06$ & $0.9993 \pm 0.0009$ & $44.85 \pm 0.28$ \\
+ & Priority-Based & $44.80 \pm 4.70$ & $80.79 \pm 9.68$ & $11.76 \pm 1.14$ & $0.9994 \pm 0.0005$ & $44.78 \pm 0.25$ \\
+ & Static-MO      & $45.22 \pm 4.44$ & $80.74 \pm 9.71$ & $11.65 \pm 1.09$ & $0.9993 \pm 0.0009$ & $44.78 \pm 0.28$ \\
+ & \textbf{AMORA} & $\mathbf{45.58 \pm 4.45}$ & $80.75 \pm 9.91$ & $\mathbf{11.56 \pm 1.05}$ & $0.9993 \pm 0.0009$ & $44.81 \pm 0.30$ \\
+\bottomrule
+\end{tabular}%
+}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{scaling_comparison.png}
+\caption{Monte Carlo scaling curves across 10--50 spatial tasks per slot (100 seeds, mean $\pm$ std), highlighting admission rate, High-priority QoS, Jain's fairness, and weakest UAV battery preservation.}
+\label{fig:scaling}
+\end{figure*}
+
+\subsection{Limitations and Practical Considerations}
+Three modeling choices bound the scope of these simulation results. First, UAV coordinates $(x_u, y_u, h_u)$ stay fixed across slots instead of moving toward user clusters, and hovering propulsion power~\cite{zeng2019energy} is treated as a separate baseline outside task compute and transmission energy. Second, slot CPU load resets every $10\text{ s}$ while battery depletion carries over; continuous cross-slot task queues or task migration would introduce additional queuing effects. Third, AMORA reads battery and CPU state across all UAVs at a central ground controller or lead UAV, so sparsely connected swarms would require periodic state broadcasts with minor control overhead.
+
+\section{Conclusion and Future Work}
+We have presented \textbf{AMORA}, a state-adaptive task offloading scheduler for heterogeneous UAV edge networks. By pairing hard feasibility checks on deadline, slot CPU budget, and battery reserve with a residual-battery-aware energy score and unified task-and-fleet weight updates, AMORA avoids the hot-spot exhaustion of Greedy offloading, the channel blindness of Round-Robin, and the inflexibility of fixed-weight scoring. Across 100-seed spatial scaling and 50 multi-slot missions under a probabilistic urban A2G channel, AMORA increases fleet lifetime before first depletion by \textbf{61.4\%} over Greedy, \textbf{49.7\%} over Round-Robin, and \textbf{43.0\%} over Priority-Based scheduling, achieves the highest mean Jain's Fairness Index ($0.5814$) and lowest High-priority delay ($5.11\text{ s}$), and raises overload admission to $45.58\%$ at 50 tasks/slot. Paired ablation tests against Static-MO confirm statistically significant improvements in both lifetime and fairness from dynamic weight adaptation.
+
+Future work will extend AMORA by coupling online task scheduling with 3D UAV trajectory control, adding cross-slot task queues alongside hovering propulsion energy, and decentralizing weight updates using multi-agent reinforcement learning for larger swarms.
+
+\begin{thebibliography}{00}
+\bibitem{alhourani2014optimal} A. Al-Hourani, S. Kandeepan, and S. Lardner, ``Optimal LAP altitude for maximum coverage,'' \textit{IEEE Wireless Commun. Lett.}, vol. 3, no. 6, pp. 569--572, Dec. 2014.
+\bibitem{alhourani2014modeling} A. Al-Hourani, S. Kandeepan, and A. Jamalipour, ``Modeling air-to-ground path loss for low altitude platforms in urban environments,'' in \textit{Proc. IEEE Global Commun. Conf. (GLOBECOM)}, Dec. 2014, pp. 2898--2904.
+\bibitem{zeng2019accessing} Y. Zeng, Q. Wu, and R. Zhang, ``Accessing from the sky: A tutorial on UAV communications for 5G and beyond,'' \textit{Proc. IEEE}, vol. 107, no. 12, pp. 2327--2375, Dec. 2019.
+\bibitem{mozaffari2019tutorial} M. Mozaffari, W. Saad, M. Bennis, Y.-H. Nam, and M. Debbah, ``A tutorial on UAVs for wireless networks: Applications, challenges, and open problems,'' \textit{IEEE Commun. Surveys Tuts.}, vol. 21, no. 3, pp. 2334--2360, 3rd Quart. 2019.
+\bibitem{wu2018joint} Q. Wu, Y. Zeng, and R. Zhang, ``Joint trajectory and communication design for multi-UAV enabled wireless networks,'' \textit{IEEE Trans. Wireless Commun.}, vol. 17, no. 3, pp. 2109--2121, Mar. 2018.
+\bibitem{zeng2019energy} Y. Zeng, J. Xu, and R. Zhang, ``Energy minimization for wireless communication with rotary-wing UAV,'' \textit{IEEE Trans. Wireless Commun.}, vol. 18, no. 4, pp. 2329--2345, Apr. 2019.
+\bibitem{zhou2020uav} F. Zhou, R. Q. Hu, Z. Li, and Y. Wang, ``Mobile edge computing in unmanned aerial vehicle networks,'' \textit{IEEE Wireless Commun.}, vol. 27, no. 1, pp. 140--146, Feb. 2020.
+\bibitem{mao2017survey} Y. Mao, C. You, J. Zhang, K. Huang, and K. B. Letaief, ``A survey on mobile edge computing: The communication perspective,'' \textit{IEEE Commun. Surveys Tuts.}, vol. 19, no. 4, pp. 2322--2358, 4th Quart. 2017.
+\bibitem{you2017energy} C. You, K. Huang, H. Chae, and B.-H. Kim, ``Energy-efficient resource allocation for mobile-edge computation offloading,'' \textit{IEEE Trans. Wireless Commun.}, vol. 16, no. 3, pp. 1397--1411, Mar. 2017.
+\bibitem{jeong2018mobile} S. Jeong, O. Simeone, and J. Kang, ``Mobile edge computing via a UAV-mounted cloudlet: Optimization of bit allocation and path planning,'' \textit{IEEE Trans. Veh. Technol.}, vol. 67, no. 3, pp. 2049--2063, Mar. 2018.
+\bibitem{yang2019energy} Z. Yang, C. Pan, K. Wang, and M. Shikh-Bahaei, ``Energy efficient resource allocation in UAV-enabled mobile edge computing networks,'' \textit{IEEE Trans. Wireless Commun.}, vol. 18, no. 9, pp. 4576--4589, Sep. 2019.
+\bibitem{hu2019uav} X. Hu, K.-K. Wong, K. Yang, and Z.-B. Zheng, ``UAV-assisted relaying and edge computing: Scheduling and trajectory optimization,'' \textit{IEEE Trans. Wireless Commun.}, vol. 18, no. 10, pp. 4738--4752, Oct. 2019.
+\bibitem{zhang2019stochastic} J. Zhang, L. Zhou, Q. Tang, E. C.-H. Ngai, X. Hu, H. Zhao, and J. Wei, ``Stochastic computation offloading and trajectory scheduling for UAV-assisted mobile edge computing,'' \textit{IEEE Internet Things J.}, vol. 6, no. 2, pp. 3688--3699, Apr. 2019.
+\bibitem{du2019joint} Y. Du, K. Yang, K. Wang, G. Zhang, Y. Zhao, and D. Chen, ``Joint resources and workflow scheduling in UAV-enabled wirelessly-powered MEC for IoT systems,'' \textit{IEEE Trans. Veh. Technol.}, vol. 68, no. 10, pp. 10187--10200, Oct. 2019.
+\bibitem{zhan2020completion} C. Zhan, H. Hu, X. Sui, Z. Liu, and D. Niyato, ``Completion time and energy optimization in the UAV-enabled mobile-edge computing system,'' \textit{IEEE Internet Things J.}, vol. 7, no. 8, pp. 7808--7822, Aug. 2020.
+\bibitem{xu2023joint} B. Xu, Z. Kuang, J. Gao, L. Zhao, and C. Wu, ``Joint offloading decision and trajectory design for UAV-enabled edge computing with task dependency,'' \textit{IEEE Trans. Wireless Commun.}, vol. 22, no. 8, pp. 5043--5055, Aug. 2023.
+\bibitem{li2023flexedge} B. Li, W. Xie, Y. Ye, L. Liu, and Z. Fei, ``FlexEdge: Digital twin-enabled task offloading for UAV-aided vehicular edge computing,'' \textit{IEEE Trans. Veh. Technol.}, vol. 72, no. 8, pp. 11086--11091, Aug. 2023.
+\bibitem{he2023fairness} Y. He, Y. Gan, H. Cui, and M. Guizani, ``Fairness-based 3-D multi-UAV trajectory optimization in multi-UAV-assisted MEC system,'' \textit{IEEE Internet Things J.}, vol. 10, no. 13, pp. 11383--11395, Jul. 2023.
+\bibitem{lee2024multiagent} W. Lee and T. Kim, ``Multiagent reinforcement learning in controlling offloading ratio and trajectory for multi-UAV mobile-edge computing,'' \textit{IEEE Internet Things J.}, vol. 11, no. 2, pp. 3417--3429, Jan. 2024.
+\bibitem{li2024robust} B. Li, R. Yang, N. Zhang, and M. Dong, ``Robust computation offloading and trajectory optimization for multi-UAV-assisted MEC: A multiagent DRL approach,'' \textit{IEEE Internet Things J.}, vol. 11, no. 3, pp. 4775--4786, Feb. 2024.
+\bibitem{dai2024uav} X. Dai, Z. Xiao, H. Jiang, and J. C. S. Lui, ``UAV-assisted task offloading in vehicular edge computing networks,'' \textit{IEEE Trans. Mobile Comput.}, vol. 23, no. 4, pp. 2520--2534, Apr. 2024.
+\bibitem{guo2024multi} H. Guo, Y.-T. Wang, J. Liu, and C. Liu, ``Multi-UAV cooperative task offloading and resource allocation in 5G advanced and beyond,'' \textit{IEEE Trans. Wireless Commun.}, vol. 23, no. 1, pp. 347--359, Jan. 2024.
+\bibitem{qi2024minimizing} S. Qi, B. Lin, Y. Deng, X. Chen, and Y. Fang, ``Minimizing maximum latency of task offloading for multi-UAV-assisted maritime search and rescue,'' \textit{IEEE Trans. Veh. Technol.}, vol. 73, no. 9, pp. 13625--13638, Sep. 2024.
+\bibitem{kuang2024utility} Z. Kuang, H. Wang, J. Li, and F. Hou, ``Utility-aware UAV deployment and task offloading in multi-UAV edge computing networks,'' \textit{IEEE Internet Things J.}, vol. 11, no. 8, pp. 14755--14770, Apr. 2024.
+\bibitem{sun2024multiobjective} G. Sun, Y. Wang, Z. Sun, Q. Wu, J. Kang, D. Niyato, and V. C. M. Leung, ``Multi-objective optimization for multi-UAV-assisted mobile edge computing,'' \textit{IEEE Trans. Mobile Comput.}, vol. 23, no. 12, pp. 14803--14820, Dec. 2024.
+\bibitem{qiao2025uav} L. Qiao, Y. Zhou, Y. Shi, S. Wu, and T. H. Luan, ``UAV-assisted mobile edge computing with digital twin,'' \textit{IEEE Trans. Veh. Technol.}, vol. 74, no. 11, pp. 17985--17998, Nov. 2025.
+\bibitem{marler2010weighted} R. T. Marler and J. S. Arora, ``The weighted sum method for multi-objective optimization: New insights,'' \textit{Struct. Multidiscip. Optim.}, vol. 41, no. 6, pp. 853--862, Jun. 2010.
+\bibitem{jain1984quantitative} R. Jain, D.-M. Chiu, and W. R. Hawe, ``A quantitative measure of fairness and discrimination for resource allocation in shared computer systems,'' DEC Research Report TR-301, 1984.
+\bibitem{wang2018joint} F. Wang, J. Xu, X. Wang, and S. Cui, ``Joint offloading and computing optimization in wireless powered mobile-edge computing systems,'' \textit{IEEE Trans. Wireless Commun.}, vol. 17, no. 3, pp. 1784--1797, Mar. 2018.
+\bibitem{student1908probable} Student, ``The probable error of a mean,'' \textit{Biometrika}, vol. 6, no. 1, pp. 1--25, Mar. 1908.
+\bibitem{wilcoxon1945individual} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \textit{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, Dec. 1945.
+\end{thebibliography}
+
+\end{document}

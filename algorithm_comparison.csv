@@ -1,3 +1,6 @@
-Algorithm,Total Tasks,Successful Tasks,Failed Tasks,Success Rate (%),Total Energy (J),Remaining Battery (%)
-Priority-Based Allocator,10,10,0,100.0,656.8496,60.86
-Greedy Throughput Allocator,10,10,0,100.0,642.0317,61.16
+Algorithm,Total Tasks,Successful Tasks,Failed Tasks,Success Rate (%),High Priority Success (%),Medium Priority Success (%),Low Priority Success (%),High Priority Avg Delay (s),Total Energy (J),Average Energy per Successful Task (J),Average Delay (s),Average Throughput (Mbps),Jain Fairness Index,Remaining Battery (%),Min Remaining Battery (%),Battery Std (%),Battery Fairness Index,Battery Rejections,CPU Rejections,Deadline Rejections
+Round-Robin Allocator,10,10,0,100.0,100.0,100.0,100.0,5.5035,153.304,15.3304,6.1262,142.6607,0.8268,70.93,49.22,17.73,0.9524,0,0,0
+Greedy Throughput Allocator,10,10,0,100.0,100.0,100.0,100.0,4.2699,147.0808,14.7081,5.4669,171.9195,0.5991,71.06,50,17.8,0.9522,0,0,0
+Priority-Based Allocator,10,10,0,100.0,100.0,100.0,100.0,4.2699,147.8305,14.7831,5.5626,170.049,0.7343,71.04,50,17.63,0.9531,0,0,0
+Static-MO Allocator,10,10,0,100.0,100.0,100.0,100.0,4.2699,152.7923,15.2792,5.9465,154.1977,0.8748,70.94,48.33,17.94,0.9513,0,0,0
+AMORA Adaptive Allocator,10,10,0,100.0,100.0,100.0,100.0,4.2699,154.468,15.4468,5.9739,154.678,0.8972,70.91,48.33,18.16,0.9501,0,0,0
